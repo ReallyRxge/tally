@@ -10,6 +10,20 @@ function render() {
   $('#nav div').innerHTML = TABS.map(([k, l]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${I(k)}${l}</a>`).join('');
   const w = Store.get('active'), m = $('#mini'); m.hidden = !w || r === 'workout' || r === 'train' || r === 'coach'; if (w) { m.className = 'k-' + workKind(w); $('span', m).textContent = w.name; } tick();
 }
+/* New versions install themselves. The app looks for one when it opens, when it comes back to the front and every minute,
+   then reloads as soon as that interrupts nothing: never mid-workout, with a sheet open, while typing or while the coach is writing. */
+const Update = {
+  ready: false, reg: null, last: 0,
+  start() {
+    const had = !!navigator.serviceWorker.controller; const was = Local.get('tally-version'); Local.set('tally-version', APP_VERSION); if (was && was !== APP_VERSION) setTimeout(() => toast(`Updated to version ${APP_VERSION}.`), 600);
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had || this.reg?.seen) { this.ready = true; this.apply(); } if (this.reg) this.reg.seen = true; });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { this.reg = r; r.seen = had || !!navigator.serviceWorker.controller; this.check(); }).catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.apply(); this.check(); } }); setInterval(() => { this.apply(); if (!document.hidden) this.check(); }, 5000);
+  },
+  check(force) { if (!this.reg || (!force && Date.now() - this.last < 60000)) return; this.last = Date.now(); this.reg.update().catch(() => {}); },
+  busy: () => !!Store.get('active') || !!Timer.t || cur?.mode === 'edit' || Sheets.st.length > 0 || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || Coach.busy || Rev.busy || !!Coach.draft,
+  apply() { if (this.ready && !this.busy()) { this.ready = false; location.reload(); } },
+};
 let goThen = null;
 const nav = (v, then) => { goThen = then; if (location.hash === '#' + v) { render(); goThen = null; then?.(); } else location.hash = v; };
 A.go = v => nav(v);
@@ -34,6 +48,6 @@ Store.onRemote = () => { dirtyHist(); const a = Store.get('active'); if (cur?.mo
     else c.then(ok => { if (ok) Store.onRemote(); });
     coachConnect();
     claude.use('downloads').then(d => { if (d) { dl = d; canSave = true; } }).catch(() => {});
-  } else if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  } else if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) Update.start();
   render(); setInterval(tick, 250); setTimeout(() => Share.retry(), 4000);
 })();
