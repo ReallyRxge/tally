@@ -60,3 +60,7 @@ For each release, raise `APP_VERSION` in `js/core.js` and `V` in `sw.js` togethe
 Most are illustrations in `demo/`, fading between start and finish: [Exercise data by RepDB (repdb.co)](https://repdb.co), used under their free licence for this app only, so do not reuse them as a dataset. The seven they do not show are our own drawings: `js/demos.js` holds the positions and `js/demo.js` draws and moves them. Demonstrations show only when adding or replacing exercises in a plan.
 
 "Share with everyone" on a new food sends it to Open Food Facts with the person's own free account. It needs a barcode, never overwrites a complete entry, and works in the hosted website version only. The sign-in is kept in that browser and is left out of backups.
+
+## Calories from a photo
+
+`js/snap.js` shrinks a photo on the device and asks Claude, with the person's own coach key, for the foods, weights and nutrition. The result is an estimate that they check and edit before it is logged. The photo is not kept. Hosted website version only.
