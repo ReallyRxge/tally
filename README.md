@@ -47,6 +47,10 @@ python3 tools/build_foods.py uk.tsv package/data/tempolife-foods.json data
 - Generic foods: Food nutrition data from TempoLife (tempolife.app), CC-BY-4.0, mostly USDA SR Legacy (public domain).
 - Barcode reading: ZXing for JavaScript, Apache-2.0. Coach: Anthropic TypeScript SDK 1.25.0, Apache-2.0, bundled as `vendor/anthropic.min.js`. Typeface: Archivo, SIL Open Font Licence.
 
+## Version
+
+For each release, raise `APP_VERSION` in `js/core.js` and `V` in `sw.js` together. The number shows at the bottom of Settings.
+
 ## Meal plan and shared foods
 
 `js/meals.js` holds the supermarket products and recipes. It is made by `tools/build_meals.py`, so edit that and run it again. Recipes leave out milk, soya and red meat.

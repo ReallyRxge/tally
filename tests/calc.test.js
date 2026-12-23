@@ -47,3 +47,8 @@ t('MyFitnessPal, Strong, Hevy and an unknown layout', () => {
   a.equal(C.importCSV('foo,bar\n1,2', {}).kind, 'unknown');
 });
 t('barcodes and dates', () => { a.ok(C.validEAN('5000157024671')); a.ok(!C.validEAN('5000157024672')); a.equal(C.normCode('0012345678905'), '12345678905'); a.equal(C.dkey(C.dateReader(['12/25/2026'])('01/02/2026')), '2026-01-02'); a.equal(C.weekStart('2026-12-20'), '2026-12-14'); });
+
+test('version matches the offline cache name', () => {
+  const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  a.equal(read('sw.js').match(/const V = 'tally-(.+?)'/)[1], read('js/core.js').match(/APP_VERSION = '(.+?)'/)[1]);
+});
