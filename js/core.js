@@ -1,5 +1,5 @@
 /* Shared UI pieces: state helpers, icons, sheets, toast, timer, charts. */
-const APP_VERSION = '1.7';   // keep in step with V in sw.js; tests/calc.test.js checks it
+const APP_VERSION = '1.8';   // keep in step with V in sw.js; tests/calc.test.js checks it
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -43,7 +43,7 @@ function plan() {
 const I = (() => {
   const P = {
     train: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10', history: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', food: 'M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12.500V21M17 21v-7M17 14c-2 0-2.500-2-2.500-5S16 3 17 3z', progress: 'M4 19h16M7 16v-5M12 16V6M17 16V9', plan: 'M12 3a9 9 0 1 0 9 9h-9z M15.500 3.500a9 9 0 0 1 5 5h-5z',
-    chat: 'M12 4c5 0 9 3.200 9 7.500S17 19 12 19c-1 0-2-.1-2.900-.4L4 20.500l1.300-3.800C3.900 15.300 3 13.500 3 11.500 3 7.200 7 4 12 4zM8.500 11.500h.01M12 11.500h.01M15.500 11.500h.01', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', clock: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.500 2M9.500 2.500h5', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.500 4.500L19 7.500', x: 'M6 6l12 12M18 6L6 18', more: 'M5 12h.01M12 12h.01M19 12h.01', left: 'M14.500 5l-7 7 7 7', right: 'M9.500 5l7 7-7 7', scan: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.500 9v6M16 9v6', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.500 16.500L21 21', link: 'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8.500 12h7', same: 'M6 9.500h12M6 14.500h12', up: 'M12 19V6M6 11l6-6 6 6', down: 'M12 5v13M6 13l6 6 6-6', trash: 'M5 7h14M10 4h4M7 7l1 13h8l1-13', drop: 'M12 3.500c3.500 4.500 6 7.200 6 10.500a6 6 0 0 1-12 0c0-3.300 2.500-6 6-10.500z',
+    chat: 'M12 4c5 0 9 3.200 9 7.500S17 19 12 19c-1 0-2-.1-2.900-.4L4 20.500l1.300-3.800C3.900 15.300 3 13.500 3 11.500 3 7.200 7 4 12 4zM8.500 11.500h.01M12 11.500h.01M15.500 11.500h.01', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', clock: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.500 2M9.500 2.500h5', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.500 4.500L19 7.500', x: 'M6 6l12 12M18 6L6 18', more: 'M5 12h.01M12 12h.01M19 12h.01', left: 'M14.500 5l-7 7 7 7', right: 'M9.500 5l7 7-7 7', scan: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.500 9v6M16 9v6', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.500 16.500L21 21', swap: 'M4 8h14M14.500 4.500L18 8l-3.500 3.500M20 16H6M9.500 12.500L6 16l3.500 3.500', link: 'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8.500 12h7', same: 'M6 9.500h12M6 14.500h12', up: 'M12 19V6M6 11l6-6 6 6', down: 'M12 5v13M6 13l6 6 6-6', trash: 'M5 7h14M10 4h4M7 7l1 13h8l1-13', drop: 'M12 3.500c3.500 4.500 6 7.200 6 10.500a6 6 0 0 1-12 0c0-3.300 2.500-6 6-10.500z',
   };
   return n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 })();
@@ -57,7 +57,7 @@ const Sheets = {
     if (Date.now() - (toast.at || 0) > 400) $('#toast').className = '';
     const el = document.createElement('div'); el.className = 'sheet' + (o.tall ? ' tall' : ''); el.innerHTML = `<div class="back" data-a="closeSheet"></div><section role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1"><header><h2></h2><button class="ib" data-a="closeSheet" aria-label="Close">${I('x')}</button></header><div class="body"></div></section>`;
     const s = { el, body, o, back: document.activeElement }; $('h2', el).textContent = title; $('#sheets').append(el); this.st.push(s); this.draw(s); document.body.classList.add('locked');
-    $('section', el).focus({ preventScroll: true }); if (o.focus) setTimeout(() => $(o.focus, el)?.focus(), 60); return s;
+    $('section', el).focus({ preventScroll: true }); if (o.focus) setTimeout(() => { if (this.st[this.st.length - 1] === s) $(o.focus, el)?.focus(); }, 60); return s;
   },
   draw(s) { const b = $('.body', s.el), y = b.scrollTop; b.innerHTML = s.body(); b.scrollTop = y; drawCharts(b); s.o.after?.(b); },
   refresh() { const s = this.st[this.st.length - 1]; if (s) this.draw(s); },
@@ -65,7 +65,7 @@ const Sheets = {
   close(n = 1) { while (n-- > 0 && this.st.length) { const s = this.st.pop(); s.o.onclose?.(); s.el.remove(); try { s.back?.focus?.({ preventScroll: true }); } catch (e) {} } if (!this.st.length) document.body.classList.remove('locked'); },
   all() { this.close(this.st.length); },
 };
-function toast(msg, undo) { const t = $('#toast'); clearTimeout(toast.h); toast.at = Date.now(); t.innerHTML = `<span></span>${undo ? '<button>Undo</button>' : ''}`; $('span', t).textContent = msg; t.style.setProperty('--tb', (Sheets.st.length ? 20 : innerHeight - Math.min(...$$('#dock>*:not([hidden]),#nav').map(e => e.getBoundingClientRect().top)) + 10) + 'px'); t.className = 'on'; if (undo) $('button', t).onclick = () => { undo(); t.className = ''; }; toast.h = setTimeout(() => t.className = '', undo ? 7000 : 3200); }
+function toast(msg, undo) { const t = $('#toast'); clearTimeout(toast.h); toast.at = Date.now(); t.innerHTML = `<span></span>${undo ? '<button>Undo</button>' : ''}`; $('span', t).textContent = msg; t.style.setProperty('--tb', (Sheets.st.length ? ($('.bar', Sheets.st[Sheets.st.length - 1].el)?.offsetHeight || 10) : innerHeight - Math.min(...$$('#dock>*:not([hidden]),#nav').map(e => e.getBoundingClientRect().top)) + 10) + 'px'); t.className = 'on'; if (undo) $('button', t).onclick = () => { undo(); t.className = ''; }; toast.h = setTimeout(() => t.className = '', undo ? 7000 : 3200); }
 let askFn = null;
 const ask = (title, text, yes, fn, cls = 'red') => { askFn = fn; Sheets.open(title, () => `<p>${esc(text)}</p><div class="row"><button class="btn s" data-a="closeSheet">Keep</button><button class="btn ${cls}" data-a="askYes">${esc(yes)}</button></div>`); };
 const chips = (name, opts, val) => `<div class="chips" role="group">${opts.map(([v, l]) => `<button data-a="${name}" data-v="${esc(v)}" aria-pressed="${String(v) === String(val)}">${esc(l)}</button>`).join('')}</div>`;

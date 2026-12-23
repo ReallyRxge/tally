@@ -1,5 +1,5 @@
 /* Keeps the app working with no signal. Bump V whenever a shell file changes. */
-const V = 'tally-1.7';
+const V = 'tally-1.8';
 const SHELL = ['./', 'index.html', 'css/style.css', 'fonts/archivo.woff2', 'js/data.js', 'js/calc.js', 'js/store.js', 'js/food.js', 'js/core.js', 'js/train.js', 'js/eat.js', 'js/coach.js', 'js/meals.js', 'js/mealplan.js', 'js/app.js', 'vendor/zxing.min.js', 'data/generic.csv', 'data/popular.csv', 'manifest.webmanifest', 'icons/icon-192.png'];
 const DATA = 'tally-products';   // barcode lists already fetched: kept across versions so offline scanning survives an update
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
