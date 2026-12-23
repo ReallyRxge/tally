@@ -1,11 +1,12 @@
 /* Keeps the app working with no signal. Bump V whenever a shell file changes. */
-const V = 'tally-1.9';
+const V = 'tally-2.0';
 const SHELL = ['./', 'index.html', 'css/style.css', 'fonts/archivo.woff2', 'js/data.js', 'js/calc.js', 'js/store.js', 'js/food.js', 'js/core.js', 'js/demos.js', 'js/demo.js', 'js/train.js', 'js/eat.js', 'js/coach.js', 'js/meals.js', 'js/mealplan.js', 'js/app.js', 'vendor/zxing.min.js', 'data/generic.csv', 'data/popular.csv', 'manifest.webmanifest', 'icons/icon-192.png'];
 const DATA = 'tally-products';   // barcode lists already fetched: kept across versions so offline scanning survives an update
+const PICS = 'tally-demos';   // exercise pictures already seen, kept the same way
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('tally-') && x !== V && x !== DATA).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('tally-') && x !== V && x !== DATA && x !== PICS).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const name = u.pathname.includes('/data/uk/') ? DATA : V;
+  const name = u.pathname.includes('/data/uk/') ? DATA : u.pathname.includes('/demo/') ? PICS : V;
   e.respondWith(caches.open(name).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
 });

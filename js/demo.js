@@ -154,8 +154,8 @@ const Demo = (() => {
   const tick = at => { raf = 0; if (at - last > 38) { last = at; for (const e of live) { if (!e.isConnected) live.delete(e); else e.innerHTML = frame(e._c, at / (e._c.d.ms || 3000) % 1); } } if (live.size) raf = requestAnimationFrame(tick); };
   const seen = l => { for (const x of l) { const e = x.target; if (!x.isIntersecting) { live.delete(e); continue; } if (!e._c) { e._c = get(exOf(e.dataset.demo)); e.setAttribute('viewBox', e._c.vb); e.innerHTML = frame(e._c, .5); } if (!calm()) live.add(e); } if (live.size && !raf) raf = requestAnimationFrame(tick); };
   return {
-    has: ex => !!DEMOS[ex.id], get, frame, live,
-    html: (ex, cls = '') => `<svg class="demo ${cls}" viewBox="0 0 1 1" data-demo="${esc(ex.id)}" role="img" aria-label="${esc(ex.name)}, moving demonstration"></svg>`,
+    has: ex => !!(DEMO_PICS[ex.id] || DEMOS[ex.id]), pics: ex => DEMO_PICS[ex.id] || 0, get, frame, live,
+    html: (ex, cls = '') => DEMO_PICS[ex.id] ? `<span class="demo pics ${cls}" role="img" aria-label="${esc(ex.name)}, start and finish">${Array.from({ length: DEMO_PICS[ex.id] }, (_, i) => `<img src="demo/${ex.id}-${i + 1}.webp" alt="" loading="lazy" decoding="async">`).join('')}</span>` : `<svg class="demo ${cls}" viewBox="0 0 1 1" data-demo="${esc(ex.id)}" role="img" aria-label="${esc(ex.name)}, moving demonstration"></svg>`,
     /* Call after drawing html(): each one is drawn and set going when it scrolls into view. */
     play(el) { io ||= new IntersectionObserver(seen, { rootMargin: '40px' }); for (const e of $$('[data-demo]', el)) io.observe(e); },
   };
