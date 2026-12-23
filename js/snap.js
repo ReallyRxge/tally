@@ -26,11 +26,6 @@ function snapItems(r) {
     return { fd: compact({ n: String(i.name || 'Food').slice(0, 80), b: 'Photo estimate', k, p, c, f, sa: Math.min(f, per('saturates')), su: Math.min(c, per('sugars')), fi: Math.min(100, per('fibre')), sl: Math.min(100, per('salt')) }), g: Math.round(g), sure: i.sure };
   }).filter(Boolean);
 }
-/* The whole plate as one diary food. A portion is the full meal, so half of it can be logged later. */
-function snapMeal(items, name) {
-  const l = items.filter(x => x.g > 0), g = l.reduce((a, x) => a + x.g, 0), t = sumFood(l), per = {}; for (const k in t) per[k] = t[k] / g * 100;
-  return { fd: compact({ ...per, n: name.trim() || 'Meal from a photo', b: ('Photo: ' + l.map(x => x.fd.n).join(', ')).slice(0, 120), sg: g, sn: 'meal' }), g, sv: true };
-}
 const snapWhole = () => Local.get('tally-snap-as') !== 'each';
 async function askPhoto(url, note, signal) {
   const SDK = await loadSDK(), model = coachModel(), client = new SDK({ apiKey: Local.get('tally-coach-key'), dangerouslyAllowBrowser: true });
@@ -47,7 +42,7 @@ function snapHTML() {
   if (!s.items?.length) return `<div class="snap">${pic}${err}${s.items ? `<p>${esc(s.said || 'No food found in that photo.')}</p>` : ''}${note}<p class="mute sm">The photo goes to Claude through your own API key and costs about a cent or two. Tally does not keep it.</p><div class="bar"><div class="row"><button class="btn s" data-a="snap">Another photo</button><button class="btn" data-a="snapGo">${s.items || s.err ? 'Try again' : 'Estimate'}</button></div></div></div>`;
   return `<div class="snap">${pic}<div id="stot" aria-live="polite">${snapTotal()}</div><p class="mute">${s.hi > s.lo ? `Likely between ${fmt(s.lo)} and ${fmt(s.hi)} kcal as first estimated. ` : ''}${esc(s.said)}</p>${err}
   <h3>Check the amounts</h3><div>${s.items.map((x, i) => `<div class="li"><div><b>${esc(x.fd.n)}</b><small><span id="sk${i}">${fmt(x.fd.k * x.g / 100)}</span> kcal${x.sure === 'low' ? ', not sure about this one' : ''}</small></div><label class="sg"><input inputmode="decimal" data-i="sg" data-n="${i}" value="${x.g}" aria-label="Grams of ${esc(x.fd.n)}"> g</label><button class="ib" data-a="snapDel" data-v="${i}" aria-label="Remove ${esc(x.fd.n)}">${I('trash')}</button></div>`).join('')}</div>
-  ${note}<button class="btn t" data-a="snapGo">Estimate again with this note</button><h3>Add it as</h3>${chips('snapAs', [['meal', 'One meal'], ['each', 'Separate foods']], snapWhole() ? 'meal' : 'each')}${snapWhole() ? `<label class="fld"><span>Meal name</span><input id="sname" data-i="sname" value="${esc(s.dish)}" maxlength="80" autocomplete="off" placeholder="Meal from a photo"></label>` : ''}${chips('snapMeal', MEALS.map((m, i) => [i, m]), fMeal)}<div class="bar"><button class="btn w" data-a="snapAdd">Add to ${MEALS[fMeal].toLowerCase()}</button></div></div>`;
+  ${note}<button class="btn t" data-a="snapGo">Estimate again with this note</button><h3>Add it as</h3>${chips('snapAs', [['meal', 'One meal'], ['each', 'Separate foods']], snapWhole() ? 'meal' : 'each')}${snapWhole() ? `<label class="fld"><span>Meal name</span><input id="sname" data-i="sname" value="${esc(s.dish)}" maxlength="80" autocomplete="off" placeholder="Meal from a photo"></label><label class="li share"><div><b>Save to My meals</b><small>Add it again later in one tap</small></div><input type="checkbox" id="ssave" data-i="ssave" ${s.save ? 'checked' : ''}></label>` : ''}${chips('snapMeal', MEALS.map((m, i) => [i, m]), fMeal)}<div class="bar"><button class="btn w" data-a="snapAdd">Add to ${MEALS[fMeal].toLowerCase()}</button></div></div>`;
 }
 A.snap = (v) => {
   if (!coachReady()) { toast('Photo estimates use the same API key as the coach. Add it here first.'); return coachSetup(); }
@@ -65,7 +60,8 @@ A.snapStop = () => snap?.busy?.abort();
 A.snapDel = v => { snap.items.splice(+v, 1); if (!snap.items.length) { snap.items = null; snap.said = ''; } Sheets.refresh(); };
 A.snapAs = v => { Local.set('tally-snap-as', v); Sheets.refresh(); };
 A.snapMeal = v => { fMeal = +v; Sheets.refresh(); };
+IN.ssave = (v, el) => { snap.save = el.checked; };
 IN.sname = v => { snap.dish = v; snap.named = true; };
 IN.snote = v => { snap.note = v; };
 IN.sg = (v, el) => { const i = +el.dataset.n, x = snap.items[i]; x.g = Math.min(5000, Math.max(0, num(v) || 0)); $('#sk' + i).textContent = fmt(x.fd.k * x.g / 100); $('#stot').innerHTML = snapTotal(); };
-A.snapAdd = () => { const d = day(), l = snap.items.filter(x => x.g > 0), whole = snapWhole(), es = !l.length ? [] : (whole ? [snapMeal(l, snap.dish)] : l).map(x => ({ id: uid(), m: fMeal, fd: x.fd, g: x.g, ...(x.sv ? { sv: true } : {}) })); if (!es.length) return toast('Enter an amount.'); addEntries(es, d); snap = null; Sheets.all(); render(); toast(whole ? `${es[0].fd.n} added.` : `${plural(es.length, 'food')} added.`, () => { delEntries(es.map(e => e.id), d); render(); }); };
+A.snapAdd = () => { const d = day(), l = snap.items.filter(x => x.g > 0), whole = snapWhole(), name = snap.dish.trim() || 'Meal from a photo', es = !l.length ? [] : (whole ? [wholeMeal(l, name, 'Photo: ')] : l).map(x => ({ id: uid(), m: fMeal, fd: x.fd, g: x.g, ...(x.sv ? { sv: true } : {}) })), keep = whole && snap.save; if (!es.length) return toast('Enter an amount.'); addEntries(es, d); const kept = keep && keepMeal(name, l.map(({ fd, g }) => ({ fd, g }))); snap = null; Sheets.all(); render(); toast(whole ? `${name} added${kept ? ' and saved to My meals' : ''}.` : `${plural(es.length, 'food')} added.`, () => { delEntries(es.map(e => e.id), d); if (kept) Store.del('m-' + kept); render(); }); };
