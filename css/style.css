@@ -83,3 +83,14 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 /* Buttons that stay in reach at the bottom of a long sheet */
 .sheet .body:has(>.bar){padding-bottom:0}
 .sheet .bar{position:sticky;bottom:0;z-index:2;background:var(--bg);margin-inline:-18px;padding:10px 18px calc(12px + var(--safe));border-top:1px solid var(--line)}
+
+/* Exercise demonstrations: a scene with its own colours, the same in light and dark */
+.demo{display:block;background:#efe9df;border-radius:14px;--skin:#b8794f;--tee:#f7f4ee;--short:#1f6b63;--shoe:#fbfaf7;--ink:#2b2523}
+.demo path,.demo circle,.demo ellipse{stroke-linecap:round;stroke-linejoin:round}.demo .dfar{--skin:#94603d;--tee:#cfc9be;--short:#174f49;--shoe:#cfcac0}
+.demo .ol{stroke:var(--ink);stroke-width:1.500}.demo .ds{fill:var(--skin)}.demo .de2{fill:var(--tee)}.demo .dh{fill:var(--short)}.demo .dt{fill:var(--shoe)}.demo .dk{fill:#231a17}.demo .dz{fill:#2b1a10;opacity:.13}.demo .dm{fill:#e2352f;opacity:.88}
+.demo .dn,.demo .dv{fill:none;stroke:#231a17;stroke-width:1.100}.demo .dv{stroke:#c98a68}.demo .da{fill:none;stroke:#e8743b}
+.demo .do,.demo .dp,.demo .de,.demo .dr,.demo .dc,.demo .dg,.demo .dw4,.demo .dq2{fill:none}.demo .do{stroke:var(--ink)}.demo .dp{stroke:#5b3a4a}.demo .de{stroke:#a7a49f}.demo .dr{stroke:#d5d4d1}.demo .dr2{fill:#d5d4d1}.demo .dw4{stroke:#4a4d54}.demo .dq2{stroke:#8b8e95}.demo .dg{stroke:#cfc6b7}.demo .dc{stroke:#3a3a3e}
+.demo .dw{fill:#3b3e45}.demo .dw3{fill:#4d5159}.demo .dw2{fill:#a7a49f}.demo .db{fill:#b9a88f}
+.demo .ho,.demo .hs,.demo .hl{fill:none}.demo .ho{stroke:var(--ink)}.demo .hs{stroke:var(--skin)}.demo .hl{stroke:var(--ink);stroke-width:.8;opacity:.55}
+.pkd{padding-block:8px}.pkd>button:first-child{flex:none;width:92px;height:92px}.pkd .demo{width:92px;height:92px}.pkd>.g{flex:1;align-self:stretch;display:flex;align-items:center;gap:10px;text-align:left}.pkd>.g>div{flex:1}
+.demo.big{width:100%;max-width:52vh;margin-inline:auto;aspect-ratio:1}

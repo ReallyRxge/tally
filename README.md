@@ -53,6 +53,10 @@ For each release, raise `APP_VERSION` in `js/core.js` and `V` in `sw.js` togethe
 
 ## Meal plan and shared foods
 
-`js/meals.js` holds the supermarket products and recipes. It is made by `tools/build_meals.py`, so edit that and run it again. Recipes leave out milk, soya and red meat.
+`js/meals.js` holds the supermarket products and recipes. It is made by `tools/build_meals.py`, so edit that and run it again. Recipes are halal and leave out milk, soya and red meat. Chicken comes only from halal brands; Aldi's meals use fish and eggs.
+
+## Exercise demonstrations
+
+Original animated figures drawn in code: `js/demos.js` holds the positions for each exercise and `js/demo.js` draws and moves them. They show only when adding or replacing exercises in a plan.
 
 "Share with everyone" on a new food sends it to Open Food Facts with the person's own free account. It needs a barcode, never overwrites a complete entry, and works in the hosted website version only. The sign-in is kept in that browser and is left out of backups.

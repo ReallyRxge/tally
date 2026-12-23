@@ -17,7 +17,7 @@ const itemText = i => i.n ? `${i.n} ${i.n > 1 ? i.f.sn.replace(/^\w+/, w => w + 
 const mpCache = new Map();
 function mealDay(d) {
   const { shop } = mplan(), p = plan(), ms = MEAL_IDEAS.map((_, s) => mealFor(d, s)), key = [shop, p?.kcal, p?.protein, ...ms.map(m => m.id)].join(); if (mpCache.has(key)) return mpCache.get(key);
-  const sizes = p ? [.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5] : [1], opt = ms.map(m => sizes.map(x => { const items = mealItems(m, shop, x); return { m, x, items, t: mealSum(items) }; })); let best = null;
+  const sizes = p ? [.5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5] : [1], opt = ms.map(m => sizes.map(x => { const items = mealItems(m, shop, x); return { m, x, items, t: mealSum(items) }; })); let best = null;
   for (const a of opt[0]) for (const b of opt[1]) for (const c of opt[2]) for (const e of opt[3]) {
     const k = a.t.k + b.t.k + c.t.k + e.t.k, pr = a.t.p + b.t.p + c.t.p + e.t.p, x = [a.x, b.x, c.x, e.x], cost = p ? Math.abs(k - p.kcal) / p.kcal * 4 + Math.max(0, p.protein - pr) / p.protein + (Math.max(...x) - Math.min(...x)) * .12 : 0;
     if (!best || cost < best.cost) best = { cost, k, p: pr, meals: [a, b, c, e] };
@@ -35,7 +35,7 @@ VIEW.meals = () => {
   ${p ? '' : `<button class="btn s w" data-a="go" data-v="plan">Set my target to size these for me</button>`}
   ${r.meals.map((x, s) => { const m = mealAt(x.m, shop); return `<section class="meal"><div class="row"><h2>${MEALS[s]}</h2><button class="btn t" data-a="mpSwap" data-v="${s}">Swap</button></div><button class="li" data-a="mpMeal" data-v="${s}"><div><b>${esc(m.n)}</b><small>${fmt(x.t.p)} g protein${eaten(d, s) ? ', in your diary' : ''}</small></div><span class="num">${fmt(x.t.k)}<small>kcal</small></span>${I('right')}</button></section>`; }).join('')}
   <div class="stack sec"><button class="btn w" data-a="mpAll" ${all ? 'disabled' : ''}>${all ? 'This day is in your diary' : `Add ${d === days[0] ? 'today' : dfmt(d, { weekday: 'long' })} to my diary`}</button><button class="btn s w" data-a="mpList">Shopping list for the week</button></div>
-  <p class="mute sm" style="margin-top:16px">No milk, soya or red meat in these recipes. Values are per product from Open Food Facts. Recipes and stock change, so check the label, especially if you have an allergy.</p>`;
+  <p class="mute sm" style="margin-top:16px">Halal, with no milk, soya or red meat. ${shop === 'a' ? 'Aldi sells no certified halal chicken that we know of, so its meals use fish and eggs. ' : 'The chicken is from halal brands. Check for the halal logo on the pack. '} Values are per product from Open Food Facts. Recipes and stock change, so check the label, especially if you have an allergy.</p>`;
 };
 const mpNow = () => { const l = mpDays(); return l.includes(mpDay) ? mpDay : l[0]; };
 A.mpShop = v => { setMplan({ shop: v, got: {} }); render(); }; A.mpDay = v => { mpDay = v; render(); };
@@ -51,7 +51,7 @@ const RAW = { rice: 2.6, pasta: 2.2, spud: .75 };
 function shopList() {
   const { shop } = mplan(), by = {};
   for (const d of mpDays()) for (const m of mealDay(d).meals) for (const i of m.items) { const o = by[i.role] ||= { role: i.role, f: i.f, g: 0, n: 0 }; o.g += i.g; o.n += i.n; }
-  return MEAL_AISLES.map(a => [a, Object.values(by).filter(o => MEAL_FOODS[o.role].aisle === a).map(o => { const g = o.g / (o.f.note === 'grilled weight' ? .73 : RAW[o.role] && o.f.note ? RAW[o.role] : 1); return { ...o, need: o.n ? `${o.n} ${(o.f.sn.split(',')[0]) + (o.n > 1 ? 's' : '')}` : `${g >= 1000 ? fmt(g / 1000, 1) + (['oatmilk', 'coco'].includes(o.role) ? ' litres' : ' kg') : Math.ceil(g / 10) * 10 + (['oatmilk', 'coco', 'oil'].includes(o.role) ? ' ml' : ' g')}` }; })]).filter(([, l]) => l.length);
+  return MEAL_AISLES.map(a => [a, Object.values(by).filter(o => MEAL_FOODS[o.role].aisle === a).map(o => { const g = o.g / (RAW[o.role] && o.f.note ? RAW[o.role] : 1); return { ...o, need: o.n ? `${o.n} ${(o.f.sn.split(',')[0]) + (o.n > 1 ? 's' : '')}` : `${g >= 1000 ? fmt(g / 1000, 1) + (['oatmilk', 'coco'].includes(o.role) ? ' litres' : ' kg') : Math.ceil(g / 10) * 10 + (['oatmilk', 'coco', 'oil'].includes(o.role) ? ' ml' : ' g')}` }; })]).filter(([, l]) => l.length);
 }
 A.mpList = () => Sheets.open(`${SHOPS[mplan().shop]} shopping list`, () => { const got = mplan().got, l = shopList(); return `<p class="mute">What the next seven days use, at your portions. Tick things off as you go.</p>${l.map(([a, xs]) => `<h3>${a}</h3><div>${xs.map(o => `<button class="li tick" data-a="mpGot" data-v="${o.role}" role="checkbox" aria-checked="${!!got[o.role]}"><i>${got[o.role] ? I('check') : ''}</i><div><b>${esc(o.f.n)}</b><small>${esc(o.f.b)}</small></div><span class="num amt">${esc(o.need)}</span></button>`).join('')}</div>`).join('')}${Object.keys(got).length ? '<button class="btn t" data-a="mpClear">Untick everything</button>' : ''}`; }, { tall: true });
 A.mpGot = v => { const got = { ...mplan().got }; if (got[v]) delete got[v]; else got[v] = 1; setMplan({ got }); Sheets.refresh(); }; A.mpClear = () => { setMplan({ got: {} }); Sheets.refresh(); };
