@@ -6,7 +6,7 @@ function render() {
   const h = location.hash.slice(1), r = VIEW[h] ? h : 'train', same = r === route, y = scrollY; const html = VIEW[r](); if (!html) return;
   if (!same) CH = {}; route = r; if (r !== 'workout' && r !== 'edit' && cur?.mode === 'edit') cur = null;
   $('#app').innerHTML = html; drawCharts($('#app')); scrollTo(0, same ? y : 0);
-  const on = r === 'workout' ? 'train' : r === 'edit' ? 'history' : r;
+  const on = r === 'workout' ? 'train' : r === 'edit' ? 'history' : r === 'meals' ? 'food' : r;
   $('#nav div').innerHTML = TABS.map(([k, l]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${I(k)}${l}</a>`).join('');
   const w = Store.get('active'), m = $('#mini'); m.hidden = !w || r === 'workout' || r === 'train' || r === 'coach'; if (w) { m.className = 'k-' + workKind(w); $('span', m).textContent = w.name; } tick();
 }
@@ -35,5 +35,5 @@ Store.onRemote = () => { dirtyHist(); const a = Store.get('active'); if (cur?.mo
     coachConnect();
     claude.use('downloads').then(d => { if (d) { dl = d; canSave = true; } }).catch(() => {});
   } else if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  render(); setInterval(tick, 250);
+  render(); setInterval(tick, 250); setTimeout(() => Share.retry(), 4000);
 })();

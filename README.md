@@ -46,3 +46,9 @@ python3 tools/build_foods.py uk.tsv package/data/tempolife-foods.json data
 - Product data: Open Food Facts contributors, Open Database Licence (ODbL) 1.0. The tables in `data/uk` and `data/popular.csv` are derived from it and stay under the same licence.
 - Generic foods: Food nutrition data from TempoLife (tempolife.app), CC-BY-4.0, mostly USDA SR Legacy (public domain).
 - Barcode reading: ZXing for JavaScript, Apache-2.0. Coach: Anthropic TypeScript SDK 1.25.0, Apache-2.0, bundled as `vendor/anthropic.min.js`. Typeface: Archivo, SIL Open Font Licence.
+
+## Meal plan and shared foods
+
+`js/meals.js` holds the supermarket products and recipes. It is made by `tools/build_meals.py`, so edit that and run it again. Recipes leave out milk, soya and red meat.
+
+"Share with everyone" on a new food sends it to Open Food Facts with the person's own free account. It needs a barcode, never overwrites a complete entry, and works in the hosted website version only. The sign-in is kept in that browser and is left out of backups.

@@ -32,7 +32,7 @@ const Foods = {
     const n = p.nutriments || {}, v = k => num(n[k + '_100g']); let k = v('energy-kcal'); if (k === null && v('energy') !== null) k = v('energy') / 4.184;
     const brand = Array.isArray(p.brands) ? p.brands[0] : (p.brands || '').split(',')[0];
     const f = { src: 'off', code: normCode(p.code || ''), n: (p.product_name_en || p.product_name || '').slice(0, 80), b: String(brand || '').replace(/^[a-z]{2}:(.*)/, (_, t) => t.replace(/-/g, ' ')).trim().slice(0, 30), k, p: v('proteins'), c: v('carbohydrates'), f: v('fat'), sa: v('saturated-fat'), su: v('sugars'), fi: v('fiber'), sl: v('salt') };
-    f.partial = [f.k, f.p, f.c, f.f].includes(null) || !f.n; for (const key of FKEYS) f[key] ??= 0; f.k = Math.round(f.k);
+    f.partial = [f.k, f.p, f.c, f.f].includes(null) || !f.n; if (f.partial) f.told = FKEYS.filter(k => f[k] !== null); for (const key of FKEYS) f[key] ??= 0; f.k = Math.round(f.k);
     const sg = num(p.serving_quantity); if (sg > 0 && sg <= 1000) f.sg = sg; return f;
   },
   async live(url) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 9000); try { const r = await fetch(url, { signal: ac.signal }); if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); } },
