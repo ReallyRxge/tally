@@ -11,6 +11,12 @@ P = {
  'tuna': ('Tins and jars', dict(a=('4088600407401','Tuna Chunks in Spring Water 145g','The Fishmonger',102,'tin, drained'), t=('3346686','Tuna Chunks in Spring Water 145g','Tesco',102,'tin, drained'), s=('1135602','Tuna Chunks in Spring Water 145g',"Sainsbury's",102,'tin, drained'))),
  'salmon': ('Eggs and fish', dict(a=('4061462190308','Salmon Fillets','Aldi',104,'fillet'), t=('5059697713811','Finest Scottish Salmon Fillets','Tesco',120,'fillet'), s=('508223','Skinless Scottish Salmon Fillets',"Sainsbury's",120,'fillet'))),
  'cod': ('Eggs and fish', dict(a=('4061466762112','Cod Fillets','The Fishmonger'), t=('5057008059573','2 Boneless Cod Fillets','Tesco'), s=('497701','Skinless & Boneless Cod Fillets',"Sainsbury's"))),
+ # Ready-made snacks. Milk protein, whey and soya are fine here. Nothing with gelatine or collagen: that rules out Grenade and Aldi's own protein bars.
+ 'shake': ('Protein snacks', dict(a=('5000316000850','Chocolate Protein Shake 330ml','Pro Mlk',330,'carton'), t=('5000316001550','Chocolate Protein Shake 330ml','Pro Mlk',330,'carton'), s=('5000316001550','Chocolate Protein Shake 330ml','Pro Mlk',330,'carton'))),
+ 'berryshake': ('Protein snacks', dict(a=('5000316000867','Strawberry Protein Shake 330ml','Pro Mlk',330,'carton'))),
+ 'plant': ('Protein snacks', dict(t=('5060925295412','Huel Lite Chocolate 500ml','Huel',500,'bottle'), s=('5060925295375','Huel Lite Banana 500ml','Huel',500,'bottle'))),
+ 'bar': ('Protein snacks', dict(t=('5060501564604','Plant-Based Protein Bar, Cookie Dough 50g','Misfits',50,'bar'), s=('5060925293302','Complete Nutrition Bar, Peanut Caramel 55g','Huel',55,'bar'))),
+ 'balls': ('Protein snacks', dict(a=('8061356806335','Cocoa & Raspberry Protein Balls','Harvest Morn',45,'pack'))),
  # Halal: only chicken sold as halal. Aldi sells none that is certified, so its chicken meals become fish or eggs below.
  'chicken': ('Halal chicken', dict(t=('5016901002710','Halal Chicken Breast Fillets 1kg, frozen','Shazans'), s=('5056191600012','Halal Chicken Breast Fillets','Tariq Halal'))),
  'bread': ('Bread', dict(a=('4088600251615','Wholemeal Medium Sliced 800g','Village Bakery',40,'slice'), t=('283519002004','Brown Sourdough Bloomer 400g','Tesco',50,'slice'), s=('5063334012236','Taste the Difference Sourdough White Loaf',"Sainsbury's",50,'slice'))),
@@ -56,9 +62,9 @@ M = [
   ('d4','Thai red halal chicken and coconut curry','chicken:180 coco:120 thai:40 peppers:80 beans:80 rice:150','Fry the diced chicken in the paste for 5 minutes. Add the coconut milk, peppers and beans, simmer for 10 minutes until the chicken is cooked through, and serve over the rice.',{'a':('Thai red cod and coconut curry','cod:220 coco:120 thai:40 peppers:80 beans:80 rice:150','Fry the paste for a minute, add the coconut milk, peppers and beans and simmer for 6 minutes. Add the cod in chunks for 5 more minutes and serve over the rice.')}),
   ('d5','Halal chicken and tomato penne','chicken:180 toms:200 spinach:60 pasta:150 oil:5','Fry the diced chicken in the oil for 6 minutes. Add the tomatoes, garlic and basil, simmer for 10 minutes, then stir in the spinach and drained pasta.',{'a':('Tuna and tomato penne','tuna*2 toms:200 spinach:60 pasta:150 oil:5','Simmer the tomatoes in the oil with garlic and basil for 10 minutes. Stir in the spinach, drained tuna and pasta.')})],
  [('s1','Boiled eggs and berries','egg*2 berries:80','Boil the eggs for 7 minutes and cool them under the tap. Thaw the berries in the fridge overnight.'),
-  ('s2','Cold halal chicken and a banana','chicken:110 banana*1','Cook extra chicken with dinner and chill it. Good within an hour or two of training.',{'a':('Tuna and a banana','tuna*1 banana*1','No cooking. Drain the tuna and add black pepper and lemon. Good within an hour or two of training.')}),
-  ('s3','Tuna mayo on toast','tuna*1 bread*1 mayo:15','Drain the tuna, mix in the mayo and black pepper, and pile it on the toast.'),
-  ('s4','Tuna and egg salad pot','tuna*1 egg*1 salad:50 mayo:10','Boil the egg for 7 minutes and cool it. Toss the drained tuna with the salad and mayo and put the egg on top.')],
+  ('s2','Protein shake and a banana','shake*1 banana*1','Chill the shake and give it a good shake first. Good within an hour or two of training.'),
+  ('s3','Protein bar','bar*1','Ready to eat. Keep one in your gym bag.',{'a':('Protein shake and protein balls','shake*1 balls*1','Ready to eat and drink. Aldi’s own protein bars contain beef collagen, so they are left out.')}),
+  ('s4','Dairy-free protein shake','plant*1','Vegan, made with pea protein. Chill it and shake it well.',{'a':('Strawberry protein shake and berries','berryshake*1 berries:100','Chill the shake. Thaw the berries in the fridge overnight, or blend them in from frozen.')})],
 ]
 rows = {r['code']: r for f in glob.glob('data/uk/*.csv') for r in csv.DictReader(open(f, encoding='utf-8'))}
 prods, order = {}, []

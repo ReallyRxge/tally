@@ -54,7 +54,7 @@ function coachRecords() {
     if (lifts.length) L.push(`Best estimated one-rep max: ${lifts.map(x => `${clean(x.ex.name)} ${wt(x.now)}${x.old ? ` (${wt(x.old)} six weeks ago)` : ''}`).join(', ')}.`);
   } else L.push('No workouts logged yet.');
   const days = []; for (let i = 0; i < 14; i++) { const d = addDays(today, -i), e = dayLog(d).e; if (e?.length) { const t = sumFood(e); days.push(`${d.slice(5)}${i ? '' : ' (today so far)'} ${fmt(t.k).replace(',', '')} kcal, P${fmt(t.p)} C${fmt(t.c)} F${fmt(t.f)} fibre ${fmt(t.fi)}`); } }
-  if (Store.get('mplan')) { const r = mealDay(today), sh = mplan().shop; L.push(`Meal plan in the app (${SHOPS[sh]} products, halal, no milk, soya or red meat; suggest food that fits that). Today: ${r.meals.map((m, i) => `${MEALS[i]} ${mealAt(m.m, sh).n} ${fmt(m.t.k)} kcal, ${fmt(m.t.p)} g protein`).join('; ')}.`); }
+  if (Store.get('mplan')) { const r = mealDay(today), sh = mplan().shop; L.push(`Meal plan in the app (${SHOPS[sh]} products, halal, no red meat, no milk or soya milk; protein bars and shakes with whey or soya are fine, but not gelatine or collagen; suggest food that fits that). Today: ${r.meals.map((m, i) => `${MEALS[i]} ${mealAt(m.m, sh).n} ${fmt(m.t.k)} kcal, ${fmt(m.t.p)} g protein`).join('; ')}.`); }
   L.push(days.length ? `Food by day, last 14 days (days not listed were not logged):\n${days.map(d => '- ' + d).join('\n')}` : 'No food logged in the last 14 days.');
   const te = dayLog(today).e; if (te?.length) L.push(`Eaten today: ${te.slice(0, 30).map(e => `${MEALS[e.m]}: ${clean(e.fd.n)} ${fmt(e.fd.k * e.g / 100)} kcal, ${fmt(e.fd.p * e.g / 100)} g protein`).join('; ')}.`);
   return L.join('\n');

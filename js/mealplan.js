@@ -7,9 +7,11 @@ const mealAt = (m, shop) => ({ ...m, ...(m.at?.[shop] || {}) });
 const mealById = id => MEAL_IDEAS.flat().find(m => m.id === id);
 /* The dish for a slot on a date. The week rotates, so nothing repeats two days running unless it was swapped in. */
 function mealFor(d, slot) { const wd = (dparse(d).getDay() + 6) % 7, l = MEAL_IDEAS[slot]; return l.find(m => m.id === mplan().swap[wd + '-' + slot]) || l[(wd + slot) % l.length]; }
+/* Ready-made snacks have a sensible most, however high the target. */
+const ONE_EACH = { shake: 1, berryshake: 1, plant: 1, balls: 1, bar: 2 };
 /* Real amounts at a portion size. Eggs, slices, wraps and tins stay whole; the rest rounds to 5 g. */
 function mealItems(meal, shop, mult = 1) {
-  return mealAt(meal, shop).i.map(([role, q, whole]) => { const f = MEAL_FOODS[role][shop], n = whole ? Math.max(1, Math.round(q * mult)) : 0, g = whole ? n * f.sg : Math.max(5, Math.round(q * (f.x || 1) * mult / 5) * 5); return { role, f, g, n }; });
+  return mealAt(meal, shop).i.map(([role, q, whole]) => { const f = MEAL_FOODS[role][shop], n = whole ? Math.min(ONE_EACH[role] || 99, Math.max(1, Math.round(q * mult))) : 0, g = whole ? n * f.sg : Math.max(5, Math.round(q * (f.x || 1) * mult / 5) * 5); return { role, f, g, n }; });
 }
 const mealSum = items => sumFood(items.map(i => ({ fd: i.f, g: i.g })));
 const itemText = i => i.n ? `${i.n} ${i.n > 1 ? i.f.sn.replace(/^\w+/, w => w + 's') : i.f.sn}` : `${i.g} ${['oatmilk', 'coco', 'oil'].includes(i.role) ? 'ml' : 'g'}${i.f.note ? ' ' + i.f.note : ''}`;
@@ -17,7 +19,7 @@ const itemText = i => i.n ? `${i.n} ${i.n > 1 ? i.f.sn.replace(/^\w+/, w => w + 
 const mpCache = new Map();
 function mealDay(d) {
   const { shop } = mplan(), p = plan(), ms = MEAL_IDEAS.map((_, s) => mealFor(d, s)), key = [shop, p?.kcal, p?.protein, ...ms.map(m => m.id)].join(); if (mpCache.has(key)) return mpCache.get(key);
-  const sizes = p ? [.5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5] : [1], opt = ms.map(m => sizes.map(x => { const items = mealItems(m, shop, x); return { m, x, items, t: mealSum(items) }; })); let best = null;
+  const sizes = p ? [.5, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3] : [1], opt = ms.map(m => sizes.map(x => { const items = mealItems(m, shop, x); return { m, x, items, t: mealSum(items) }; })); let best = null;
   for (const a of opt[0]) for (const b of opt[1]) for (const c of opt[2]) for (const e of opt[3]) {
     const k = a.t.k + b.t.k + c.t.k + e.t.k, pr = a.t.p + b.t.p + c.t.p + e.t.p, x = [a.x, b.x, c.x, e.x], cost = p ? Math.abs(k - p.kcal) / p.kcal * 4 + Math.max(0, p.protein - pr) / p.protein + (Math.max(...x) - Math.min(...x)) * .12 : 0;
     if (!best || cost < best.cost) best = { cost, k, p: pr, meals: [a, b, c, e] };
@@ -35,7 +37,7 @@ VIEW.meals = () => {
   ${p ? '' : `<button class="btn s w" data-a="go" data-v="plan">Set my target to size these for me</button>`}
   ${r.meals.map((x, s) => { const m = mealAt(x.m, shop); return `<section class="meal"><div class="row"><h2>${MEALS[s]}</h2><button class="btn t" data-a="mpSwap" data-v="${s}">Swap</button></div><button class="li" data-a="mpMeal" data-v="${s}"><div><b>${esc(m.n)}</b><small>${fmt(x.t.p)} g protein${eaten(d, s) ? ', in your diary' : ''}</small></div><span class="num">${fmt(x.t.k)}<small>kcal</small></span>${I('right')}</button></section>`; }).join('')}
   <div class="stack sec"><button class="btn w" data-a="mpAll" ${all ? 'disabled' : ''}>${all ? 'This day is in your diary' : `Add ${d === days[0] ? 'today' : dfmt(d, { weekday: 'long' })} to my diary`}</button><button class="btn s w" data-a="mpList">Shopping list for the week</button></div>
-  <p class="mute sm" style="margin-top:16px">Halal, with no milk, soya or red meat. ${shop === 'a' ? 'Aldi sells no certified halal chicken that we know of, so its meals use fish and eggs. ' : 'The chicken is from halal brands. Check for the halal logo on the pack. '} Values are per product from Open Food Facts. Recipes and stock change, so check the label, especially if you have an allergy.</p>`;
+  <p class="mute sm" style="margin-top:16px">Halal, with no red meat. Meals use no milk or soya, but most protein shakes and bars contain one or both. Snacks with gelatine or collagen are left out. ${shop === 'a' ? 'Aldi sells no certified halal chicken that we know of, so its meals use fish and eggs. ' : 'The chicken is from halal brands. Check for the halal logo on the pack. '} Values are per product from Open Food Facts. Recipes and stock change, so check the label, especially if you have an allergy.</p>`;
 };
 const mpNow = () => { const l = mpDays(); return l.includes(mpDay) ? mpDay : l[0]; };
 A.mpShop = v => { setMplan({ shop: v, got: {} }); render(); }; A.mpDay = v => { mpDay = v; render(); };
