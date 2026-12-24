@@ -1,5 +1,5 @@
 /* Shared UI pieces: state helpers, icons, sheets, toast, timer, charts. */
-const APP_VERSION = '2.4';   // keep in step with V in sw.js; tests/calc.test.js checks it
+const APP_VERSION = '2.5';   // keep in step with V in sw.js; tests/calc.test.js checks it
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -11,7 +11,7 @@ const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
 const clone = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- state ---------- */
-const settings = () => ({ unit: 'kg', hu: 'cm', rest: 90, bar: 20, sound: true, vibrate: true, wake: true, review: true, ...Store.get('settings') });
+const settings = () => ({ unit: 'kg', hu: 'cm', rest: 90, bar: 20, sound: true, vibrate: true, wake: true, notify: true, lock: false, review: true, ...Store.get('settings') });
 const setSetting = o => Store.put('settings', { ...settings(), ...o });
 const U = () => settings().unit;
 const toU = kg => U() === 'lb' ? kg * KG_LB : kg, fromU = v => U() === 'lb' ? Math.round(v / KG_LB * 1000) / 1000 : v;
@@ -73,20 +73,41 @@ const field = (id, label, val, o = {}) => `<label class="fld"><span>${esc(label)
 const select = (id, label, opts, val, i) => `<label class="fld"><span>${esc(label)}</span><select id="${id}" ${i ? `data-i="${i}"` : ''}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 
 /* ---------- timer: runs on timestamps so it stays right if the phone sleeps ---------- */
+const BURSTS = [0, 1, 2, 3].flatMap(k => [[k, 988], [k + .2, 988], [k + .4, 1319]]);   // [seconds, pitch]
 const Timer = {
   t: null, ac: null,
   load() { try { this.t = JSON.parse(localStorage.getItem('tally-timer')); } catch (e) {} if (this.t?.end && this.t.end < Date.now()) this.t = null; },
   save() { try { this.t ? localStorage.setItem('tally-timer', JSON.stringify(this.t)) : localStorage.removeItem('tally-timer'); } catch (e) {} this.tick(); },
   unlock() { try { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); this.ac.resume(); } catch (e) {} },
-  rest(sec, label) { this.unlock(); if (!(sec > 0)) return; this.t = { end: Date.now() + sec * 1000, total: sec, label }; this.save(); },
-  watch() { this.unlock(); this.t = { from: Date.now(), label: 'Stopwatch' }; this.save(); },
-  add(s) { if (!this.t?.end) return; this.t.end = Math.max(Date.now(), this.t.end + s * 1000); this.t.total = Math.max(5, this.t.total + s); this.save(); },
-  stop() { this.t = null; this.save(); },
-  beep() { const s = settings(); if (s.sound && this.ac) try { [0, .22, .44].forEach((d, i) => { const o = this.ac.createOscillator(), g = this.ac.createGain(), t = this.ac.currentTime + d; o.frequency.value = i === 2 ? 1320 : 880; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .18); o.connect(g).connect(this.ac.destination); o.start(t); o.stop(t + .2); }); } catch (e) {} if (s.vibrate) try { navigator.vibrate?.([200, 90, 200]); } catch (e) {} },
+  rest(sec, label) { this.hush(); this.unlock(); if (!(sec > 0)) return; if (settings().notify && 'Notification' in window && Notification.permission === 'default') this.allow(); this.t = { end: Date.now() + sec * 1000, total: sec, label }; this.save(); this.track(); },
+  watch() { this.hush(); this.unlock(); this.t = { from: Date.now(), label: 'Stopwatch' }; this.save(); },
+  add(s) { if (!this.t?.end) return; this.t.end = Math.max(Date.now(), this.t.end + s * 1000); this.t.total = Math.max(5, this.t.total + s); this.save(); this.track(); },
+  stop() { this.hush(); this.t = null; this.save(); },
+  /* The alarm: four loud bursts over about four seconds. A tap anywhere, or the next rest, silences it. */
+  beep() {
+    const s = settings(); if (s.vibrate) try { navigator.vibrate?.([300, 120, 300, 120, 300, 500, 300, 120, 300, 120, 300]); } catch (e) {}
+    if (!s.sound || !this.ac || this.au) return;
+    try {
+      this.ac.resume(); const m = this.out = this.ac.createGain(), t0 = this.ac.currentTime + .03; m.connect(this.ac.destination);
+      for (const [d, f] of BURSTS) { const o = this.ac.createOscillator(), g = this.ac.createGain(), t = t0 + d; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.55, t + .01); g.gain.setValueAtTime(.55, t + .11); g.gain.exponentialRampToValueAtTime(.0001, t + .15); o.connect(g).connect(m); o.start(t); o.stop(t + .16); }
+      const quiet = () => { try { m.disconnect(); } catch (e) {} if (this.out === m) this.out = null; removeEventListener('pointerdown', quiet, true); }; addEventListener('pointerdown', quiet, true); setTimeout(quiet, 4500);
+    } catch (e) {}
+  },
+  /* For a locked phone: one sound file that is silent for the length of the rest and then rings, because a phone keeps playing audio after it has paused the page. */
+  track() {
+    if (this.au) { this.au.pause(); URL.revokeObjectURL(this.au.src); this.au = null; } const s = settings(); if (!s.lock || !s.sound || !this.t?.end) return;
+    const R = 8000, n = Math.round((this.t.end - Date.now()) / 1000 * R), N = n + 4 * R; if (n < 0 || n > 1800 * R) return; const b = new Uint8Array(44 + N).fill(128), v = new DataView(b.buffer), w = (o, x) => [...x].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    w(0, 'RIFF'); v.setUint32(4, 36 + N, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, R, true); v.setUint32(28, R, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, N, true);
+    for (const [d, f] of BURSTS) for (let i = 0; i < .15 * R; i++) b[44 + n + Math.round(d * R) + i] = 128 + (Math.floor(i * f * 2 / R) % 2 ? -90 : 90);
+    const a = this.au = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.ontimeupdate = () => this.tick(); a.onended = () => { if (this.au === a) this.track(); }; a.play().catch(() => { if (this.au === a) this.au = null; });
+  },
+  hush() { if (this.out) { try { this.out.disconnect(); } catch (e) {} this.out = null; } if (this.au) { this.au.pause(); URL.revokeObjectURL(this.au.src); this.au = null; } try { navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: 'rest' })).then(l => l?.forEach(n => n.close())).catch(() => {}); } catch (e) {} },
+  allow() { try { return Promise.resolve(Notification.requestPermission()).catch(() => 'denied'); } catch (e) { return Promise.resolve('denied'); } },
+  async notify(label) { if (!settings().notify || !('Notification' in window) || Notification.permission !== 'granted') return; try { const r = await navigator.serviceWorker?.getRegistration(); await r?.showNotification('Rest over', { body: label && label !== 'Rest' ? label : 'Time for your next set.', tag: 'rest', renotify: true, icon: 'icons/icon-192.png' }); } catch (e) {} },
   tick() {
     const el = $('#timer'), t = this.t; document.body.classList.toggle('timing', !!t);
     if (!t) { el.hidden = true; return; } el.hidden = false;
-    if (t.end) { const left = (t.end - Date.now()) / 1000; if (left <= 0) { const late = left < -3; this.t = null; this.save(); if (!late) this.beep(); toast('Rest over. Next set.'); return; } $('b', el).textContent = mmss(Math.ceil(left)); $('i', el).style.width = Math.min(100, left / t.total * 100) + '%'; }
+    if (t.end) { const left = (t.end - Date.now()) / 1000; if (left <= 0) { const late = left < -3; this.t = null; this.save(); if (!late) { this.beep(); this.notify(t.label); } toast('Rest over. Next set.'); return; } $('b', el).textContent = mmss(Math.ceil(left)); $('i', el).style.width = Math.min(100, left / t.total * 100) + '%'; }
     else { $('b', el).textContent = mmss((Date.now() - t.from) / 1000); $('i', el).style.width = '0'; }
     $('.tl', el).textContent = t.label || 'Rest'; el.classList.toggle('sw', !t.end);
   },

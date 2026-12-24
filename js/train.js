@@ -175,7 +175,31 @@ A.addEx = () => pickEx((ids, ss) => { const g = ss ? uid() : ''; cur.w.ex.push(.
 A.setMenu = (v, d) => { const x = cur.w.ex[+v], s = x.sets[+d.s]; Sheets.open(`Set ${+d.s + 1}`, () => `<h3>Type of set</h3>` + [['n', 'Working set'], ['w', 'Warm-up', 'left out of records and volume'], ['d', 'Drop set', 'straight on, with less weight'], ['f', 'To failure']].map(([t, l, h]) => `<button class="li" data-a="setType" data-v="${v}" data-s="${d.s}" data-t="${t}"><div><b>${l}</b>${h ? `<small>${h}</small>` : ''}</div>${s.t === t ? I('check') : ''}</button>`).join('') + `<h3>How hard was it? (RPE)</h3>${chips('setRpe', [['', 'Not set'], ...[6, 7, 8, 9, 10].map(n => [n, n])], s.rpe || '').replace(/data-a="setRpe"/g, `data-a="setRpe" data-e="${v}" data-s="${d.s}"`)}<button class="btn s w" data-a="delSet" data-v="${v}" data-s="${d.s}">${I('trash')}Delete set</button>`); };
 A.setType = (v, d) => { cur.w.ex[+v].sets[+d.s].t = d.t; flushCur(); Sheets.close(); render(); };
 A.setRpe = (v, d) => { cur.w.ex[+d.e].sets[+d.s].rpe = v ? +v : null; flushCur(); Sheets.refresh(); };
-A.delSet = (v, d) => { const x = cur.w.ex[+v]; x.sets.splice(+d.s, 1); if (!x.sets.length) { cur.w.ex.splice(+v, 1); tidy(cur.w.ex); } flushCur(); Sheets.close(); render(); };
+A.delSet = (v, d) => { Sheets.close(); dropSet(+v, +d.s); };
+/* Removes a set (and the exercise with its last set). Undo puts it back where it was without touching anything entered since. */
+function dropSet(i, j) {
+  const w = cur.w, x = w.ex[i], s = x?.sets[j]; if (!s) return; const last = x.sets.length === 1, links = w.ex.map(e => [e, e.ss]);
+  x.sets.splice(j, 1); if (last) { w.ex.splice(i, 1); tidy(w.ex); } flushCur(); render();
+  toast(last ? `${exOf(x.ex).name} removed.` : 'Set deleted.', () => {
+    if (cur?.w !== w) return; x.sets.splice(j, 0, s); if (last) { w.ex.splice(i, 0, x); for (const [e, g] of links) e.ss = g; tidy(w.ex); } flushCur(); render();
+  });
+}
+/* Swipe a set left to delete it. Up and down still scrolls, and a short swipe springs back. */
+{
+  let g = null; const off = () => { const { el } = g; g = null; el.classList.remove('sw', 'go'); el.style.removeProperty('--sx'); };
+  document.addEventListener('pointerdown', e => { if (g) { if (g.on) off(); g = null; return; } const el = e.target.closest?.('.set[id]'); if (el && cur && e.button === 0) g = { el, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, d: 0, on: false }; });
+  document.addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.id) return; const dx = g.x - e.clientX, dy = Math.abs(e.clientY - g.y);
+    if (!g.on) { if (dy > 10 && dy > Math.abs(dx) || dx < -10) { g = null; return; } if (dx < 10 || dx < dy * 1.3) return; g.on = true; g.x -= 10; g.el.classList.add('sw'); getSelection()?.removeAllRanges(); }
+    g.d = Math.max(0, g.x - e.clientX); g.go = g.d > g.el.offsetWidth * .36; g.el.style.setProperty('--sx', g.d + 'px'); g.el.classList.toggle('go', g.go);
+  });
+  document.addEventListener('pointerup', e => {
+    if (!g || e.pointerId !== g.id) return; if (!g.on) { g = null; return; }
+    const { el, d, t, go } = g, fling = d > 60 && d / (e.timeStamp - t) > .7, stop = c => { c.preventDefault(); c.stopPropagation(); }; addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, { capture: true }), 50);
+    if (!go && !fling) return off(); const [, i, j] = el.id.match(/^s(\d+)-(\d+)$/); g = null; document.activeElement?.blur?.(); dropSet(+i, +j);
+  });
+  document.addEventListener('pointercancel', () => { if (g?.on) off(); g = null; });
+}
 A.exMenu = v => { const i = +v, w = cur.w, x = w.ex[i], ex = exOf(x.ex), b = (a, l, ic) => `<button class="li" data-a="${a}" data-v="${i}">${I(ic)}<div><b>${l}</b></div></button>`;
   Sheets.open(ex.name, () => (x.ss ? b('ssOut', 'Take out of superset', 'link') : '') + b('ssWith', x.ss ? 'Add another to this superset' : 'Superset with…', 'link') + (ex.type === 'wr' ? b('warm', 'Add warm-up sets', 'progress') : '') + b('swapEx', 'Replace exercise', 'swap') + `<div class="g2">${field('xrest', 'Rest (seconds)', x.rest, { i: 'xRest:' + i })}${field('xreps', 'Rep target', x.reps, { text: 1, ph: '8-12', i: 'xReps:' + i })}</div>${field('xnote', 'Note, shown next time too', x.note, { text: 1, ph: 'Seat on 4, narrow grip', i: 'xNote:' + i })}<div class="row"><button class="btn s" data-a="xMove" data-v="${i}" data-d="-1">${I('up')}Up</button><button class="btn s" data-a="xMove" data-v="${i}" data-d="1">${I('down')}Down</button><button class="btn s" data-a="xDel" data-v="${i}">${I('trash')}Remove</button></div>`, { onclose: () => { flushCur(); setTimeout(render); } }); };
 IN.xRest = (v, el, i) => { const n = Math.max(0, Math.round(num(v) || 0)), g = cur.w.ex[i].ss; cur.w.ex.forEach((x, j) => { if (j === +i || (g && x.ss === g)) x.rest = n; }); };
