@@ -69,4 +69,4 @@ The food form can also read a photo of a nutrition label the same way. It copies
 
 ## Takeaways
 
-`data/takeaway.csv` holds portions from Nando's, Pepe's Piri Piri, KFC, Domino's and Greggs in the UK, copied from the figures each chain publishes. `tools/takeaways.py` rebuilds it and lists its sources. Items with no published figures are left out, not estimated. The chains are not connected with Tally. Their names are used only to say whose food it is.
+`data/takeaway.csv` holds portions from Nando's, Pepe's Piri Piri, KFC, Domino's, Greggs, Subway and Burger King in the UK, copied from the figures each chain publishes. `tools/takeaways.py` rebuilds it and lists its sources. Items with no published figures are left out, not estimated. The chains are not connected with Tally. Their names are used only to say whose food it is.

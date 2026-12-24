@@ -1,5 +1,5 @@
 /* Restaurant meals, from data/takeaway.csv (built by tools/takeaways.py from each chain's own published figures). */
-const CHAINS = [["Nando's", 'read from its website menu, December 2026'], ["Pepe's", 'read from its nutrition page, December 2026'], ['KFC', 'from its November 2026 nutrition guide'], ["Domino's", 'from its guide dated 16 November 2026'], ['Greggs', 'read from its website, December 2026']];
+const CHAINS = [["Nando's", 'read from its website menu, December 2026'], ["Pepe's", 'read from its nutrition page, December 2026'], ['KFC', 'from its November 2026 nutrition guide'], ["Domino's", 'from its guide dated 16 November 2026'], ['Greggs', 'read from its website, December 2026'], ['Subway', 'read from its website, December 2026'], ['Burger King', 'from its December 2026 nutrition list']];
 let tkC = '', tkP = '';   // chain and pizza being looked at
 const takeaways = () => (Foods.list || []).filter(f => f.src === 'take');
 const tkRow = (f, i) => `<div class="li"><button class="g" data-a="pickFood" data-v="${i}"><b>${esc(f.n)}</b><small>${esc([tkC ? '' : f.b, unitOf(f), `${fmt(f.p * f.sg / 100)} g protein`].filter(Boolean).join(', '))}</small></button><span class="num">${fmt(f.k * f.sg / 100)}</span>${building() ? '' : `<button class="ib" data-a="tkAdd" data-v="${i}" aria-label="Add ${esc(f.n)}">${I('plus')}</button>`}</div>`;

@@ -4,6 +4,8 @@ SOURCE_DIR holds: n.json      https://www.nandos.co.uk/food/menu/page-data/index
                   pepes.html  https://pepes.co.uk/nutrition-allergens-uk/
                   kfc.pdf     https://brand-uk.assets.kfc.co.uk/nutrition-allergens.pdf
                   gp/*.html   product pages listed in https://www.greggs.com/sitemap.xml
+                  bk.pdf      linked from https://www.burgerking.co.uk/nutritional-info
+                  sp/*.html   product pages in https://www.subway.com/en-gb/sitemap.xml, saved as category__product.html
                   nutrition_pizzas.pdf, nutrition_sides-and-desserts.pdf   https://dominos.a.bigcontent.io/v1/static/...
 Figures are per portion, copied and never estimated. po=1 means the restaurant gives no weight, so one portion is stored as 100 "g".
 """
@@ -97,6 +99,38 @@ for pg in pdfplumber.open(src + 'nutrition_sides-and-desserts.pdf').pages[1:]:
             k, _, f, sa, cb, su, fi, p, sl, _ = map(num, m[3].split()); n = re.sub(r' UK$', '', m[1]); s = int(m[2]); dip = cat == 'Dips' or '0g)' in n
             if cat == 'Wraps' and 'Wrap' not in n: n += ' Wrap'
             add("Domino's", cat, n + (f' (whole {"pot" if dip else "box"}, serves {s})' if s > 1 else ''), k, p, cb, f, sa, su, fi, sl, sn='pot' if dip else 'wrap' if cat == 'Wraps' else 'box' if s > 1 else 'portion')
+
+
+# Burger King: a serving row and a "per 100g" row for each product
+cat = 'Beef'; lines = subprocess.run(['pdftotext', '-layout', src + 'bk.pdf', '-'], capture_output=True, text=True, check=True).stdout.replace('< ', '<').replace('\f', '\n').split('\n')
+left = lambda l: re.sub(r'\s*(?:per 100g|\d+(?:\.\d+)?g\s).*$', '', l)
+for i, l in enumerate(lines):
+    m = re.search(r'\s(\d+(?:\.\d+)?)\s?g\s+(\d.*)$', l)
+    if not m or 'per 100g' in l: continue
+    nx = next((j for j in range(i + 1, min(i + 6, len(lines))) if re.search(r'per 100\s?g', lines[j])), None)
+    if nx is None: skipped.append(('Burger King', l.strip()[:80])); continue
+    parts = [left(l)] + [left(x) for x in lines[i + 1:nx + 1]]; c = re.match(r'([A-Z][A-Z &/,\'-]{3,})(?:\s{2,}|$)', parts[0])
+    if c: cat = c[1].strip().capitalize(); parts[0] = parts[0][c.end():]
+    n = ' '.join(x.strip() for x in parts if x.strip()); v = [0 if x.startswith('<') else num(x) for x in m[2].split()]   # traces, printed as < 0.5
+    if cat == 'Kids' and n == 'Whopper Jr': continue   # listed under Beef too
+    if len(v) != 10 or None in v: skipped.append(('Burger King', f'{n}: {len(v)} figures {m[2][:90]}')); continue
+    k, _, f, sa, _, sl, cb, su, fi, p = v; n = n.replace('HD Exclusive Only', 'delivery only'); add('Burger King', cat, n, k, p, cb, f, sa, su, fi, sl, float(m[1]))
+
+# Subway: the pages do not name the size. Most subs carry about 80 g of carbohydrate, twice a 6-inch saver sub,
+# so 75 g or more is taken as a footlong and the 6-inch is half of it
+for fn in sorted(glob.glob(src + 'sp/*[a-z0-9].html')):
+    s = open(fn, encoding='utf8').read(); x = re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]+>', ' ', s))); sec, slug = re.search(r'sp/(.*?)__(.*)\.html', fn).groups()
+    ti = re.search(r'<title>(.*?)(?:\s*\|.*?)?</title>', s, re.S); n = html.unescape(ti[1]).strip() if ti else slug; m = re.search(r'Serving Size ([\d.]+)(.{0,260})', x)
+    if not m: skipped.append(('Subway', n)); continue
+    g = lambda k: (lambda q: float(q[1]) if q else None)(re.search(k + r' \((?:kcal|g)\) ([\d.]+)', m[2])); r = [g(k) for k in ('Energy', 'Protein', 'Carbohydrate', 'Fat', 'saturates', 'sugars', 'Fibre', 'Salt')]; w = float(m[1])
+    if None in r[:4] and r[0] is not None and abs(r[0] - 4 * (r[1] or 0) - 4 * (r[2] or 0) - 9 * (r[3] or 0)) < max(12, r[0] * .1): r[1:4] = [y or 0 for y in r[1:4]]   # drinks leave zeros out: only filled in when the calories add up without them
+    if sec == 'subs' and ('saver' in slug or glob.glob(src + 'sp/breakfast__' + slug + '.html')): continue   # listed again in the other section
+    cat = {'subs': 'Subs', 'saver-subs': 'Saver subs', 'wraps': 'Wraps', 'salads': 'Salads', 'breakfast': 'Breakfast', 'jacket-potatoes': 'Jacket potatoes', 'sides-and-sauces': 'Sides', 'cookies-treats': 'Cookies and treats', 'drinks': 'Drinks'}[sec]; n = re.sub(r'^NEW\s+', '', n, flags=re.I)
+    if sec == 'wraps' and 'wrap' not in n.lower(): n += ' Wrap'
+    if sec == 'salads' and 'salad' not in n.lower(): n += ' Salad'
+    if sec in ('subs', 'breakfast') and r[2] is not None and r[2] >= 75:
+        add('Subway', cat, n + ', 6-inch (half a footlong)', *[y if y is None else y / 2 for y in r], w / 2, sn='6-inch sub'); add('Subway', cat, n + ', footlong', *r, w, sn='footlong')
+    else: add('Subway', cat, n + (', 6-inch' if sec in ('subs', 'breakfast', 'saver-subs') else ''), *r, w)
 
 with open(out, 'w', newline='') as h:
     w = csv.writer(h, lineterminator='\n'); w.writerow('n b cat k p c f sa su fi sl sg sn po'.split()); w.writerows(rows)
