@@ -1,6 +1,6 @@
 /* Keeps the app working with no signal. Bump V whenever a shell file changes. */
-const V = 'tally-2.10';
-const SHELL = ['./', 'index.html', 'css/style.css', 'fonts/archivo.woff2', 'js/data.js', 'js/calc.js', 'js/store.js', 'js/food.js', 'js/core.js', 'js/demos.js', 'js/demo.js', 'js/train.js', 'js/eat.js', 'js/coach.js', 'js/snap.js', 'js/meals.js', 'js/mealplan.js', 'js/app.js', 'vendor/zxing.min.js', 'data/generic.csv', 'data/popular.csv', 'manifest.webmanifest', 'icons/icon-192.png'];
+const V = 'tally-2.11';
+const SHELL = ['./', 'index.html', 'css/style.css', 'fonts/archivo.woff2', 'js/data.js', 'js/calc.js', 'js/store.js', 'js/food.js', 'js/core.js', 'js/demos.js', 'js/demo.js', 'js/train.js', 'js/eat.js', 'js/takeaway.js', 'js/coach.js', 'js/snap.js', 'js/meals.js', 'js/mealplan.js', 'js/app.js', 'vendor/zxing.min.js', 'data/generic.csv', 'data/popular.csv', 'data/takeaway.csv', 'manifest.webmanifest', 'icons/icon-192.png'];
 const DATA = 'tally-products';   // barcode lists already fetched: kept across versions so offline scanning survives an update
 const PICS = 'tally-demos';   // exercise pictures already seen, kept the same way
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

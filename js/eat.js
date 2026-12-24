@@ -2,8 +2,10 @@
 let fDay = null, fMeal = 0;
 const day = () => fDay || dkey();
 const myFoods = () => Store.all('f-').map(f => ({ ...f, src: 'mine' }));
-const compact = f => { const o = { n: f.n, b: f.b || '' }; for (const k of FKEYS) o[k] = Math.round((f[k] || 0) * 100) / 100; if (f.sg) o.sg = f.sg; if (f.sn) o.sn = f.sn; if (f.code) o.code = f.code; return o; };
-const amt = e => e.al !== undefined ? (e.al ? e.al + (e.g !== 100 ? ` × ${fmt(e.g / 100, 2)}` : '') : '') : e.fd.sg && Math.abs(e.g / e.fd.sg - Math.round(e.g / e.fd.sg * 4) / 4) < .001 && e.sv ? `${fmt(e.g / e.fd.sg, 2)} ${e.fd.sn || 'serving'} (${fmt(e.g)} g)` : `${fmt(e.g, 1)} g`;
+const compact = f => { const o = { n: f.n, b: f.b || '' }; for (const k of FKEYS) o[k] = Math.round((f[k] || 0) * 100) / 100; if (f.sg) o.sg = f.sg; if (f.sn) o.sn = f.sn; if (f.code) o.code = f.code; if (f.po) o.po = 1; return o; };
+/* po: sold by the portion with no weight given, so one portion is held as 100. */
+const unitOf = f => f.po ? `1 ${f.sn || 'portion'}` : `${fmt(f.sg)} g ${f.sn || 'serving'}`;
+const amt = e => e.fd.po ? `${fmt(e.g / 100, 2)} × ${e.fd.sn || 'portion'}` : e.al !== undefined ? (e.al ? e.al + (e.g !== 100 ? ` × ${fmt(e.g / 100, 2)}` : '') : '') : e.fd.sg && Math.abs(e.g / e.fd.sg - Math.round(e.g / e.fd.sg * 4) / 4) < .001 && e.sv ? `${fmt(e.g / e.fd.sg, 2)} ${e.fd.sn || 'serving'} (${fmt(e.g)} g)` : `${fmt(e.g, 1)} g`;
 const mealGuess = () => { const h = new Date().getHours(); return h < 11 ? 0 : h < 15 ? 1 : h < 21 ? 2 : 3; };
 const macro = (t, p) => `<div class="mac">${[['Protein', 'p', 'protein', 'red'], ['Carbs', 'c', 'carbs', 'blue'], ['Fat', 'f', 'fat', 'amber']].map(([l, k, g, c]) => `<div><span>${l}</span><b>${fmt(t[k])}<small>${p ? ` / ${fmt(p[g])} g` : ' g'}</small></b><u><i style="width:${p ? Math.min(100, t[k] / Math.max(1, p[g]) * 100) : 0}%;background:var(--${c})"></i></u></div>`).join('')}</div>`;
 
@@ -35,15 +37,16 @@ let mb = null;
 const building = () => !!mb?.pick;
 /* Several foods as one diary entry. A portion is the whole meal, so half of it can be logged. */
 function wholeMeal(items, name, b) {
-  const t = sumFood(items), loose = items.some(x => x.al !== undefined), g = loose ? 100 : items.reduce((a, x) => a + x.g, 0), per = {}; for (const k in t) per[k] = t[k] / g * 100;
+  const t = sumFood(items), loose = items.some(x => x.al !== undefined || x.fd.po), g = loose ? 100 : items.reduce((a, x) => a + x.g, 0), per = {}; for (const k in t) per[k] = t[k] / g * 100;
   return { fd: compact({ ...per, n: name, b: (b || '') + items.map(x => x.fd.n).join(', ').slice(0, 110), ...(loose ? {} : { sg: g, sn: 'meal' }) }), g, ...(loose ? { al: '1 meal' } : { sv: true }) };
 }
 const mealRow = m => `<div class="li"><button class="g" data-a="addMeal" data-v="${m.id}"><b>${esc(m.n)}</b><small>${esc(m.items.map(e => e.fd.n).join(', ').slice(0, 70))}</small></button><span class="num">${fmt(sumFood(m.items).k)}</span><button class="ib" data-a="mbEdit" data-v="${m.id}" aria-label="Edit ${esc(m.n)}">${I('edit')}</button><button class="ib" data-a="delMeal" data-v="${m.id}" aria-label="Delete ${esc(m.n)}">${I('trash')}</button></div>`;
 const recents = (t = null) => { const m = new Map(); for (let i = 0; i < 45 && m.size < 30; i++) for (const e of [...dayLog(addDays(dkey(), -i)).e].reverse()) { const k = e.fd.n + '|' + (e.fd.b || ''); if (e.al === undefined && (t === null || e.m === t) && !m.has(k)) m.set(k, { ...e.fd, src: 'recent', lg: e.g, lsv: e.sv }); } return [...m.values()]; };
 let fl = [];
-const foodRow = (f, i) => `<button class="li" data-a="pickFood" data-v="${i}"><div><b>${esc(f.n)}</b><small>${esc([f.b, f.src === 'mine' ? 'My food' : '', f.sg ? `${fmt(f.sg)} g ${f.sn || 'serving'}` : 'per 100 g'].filter(Boolean).join(', '))}</small></div><span class="num">${fmt(f.k * (f.sg || 100) / 100)}</span></button>`;
+const foodRow = (f, i) => `<button class="li" data-a="pickFood" data-v="${i}"><div><b>${esc(f.n)}</b><small>${esc([f.b, f.src === 'mine' ? 'My food' : '', f.sg ? unitOf(f) : 'per 100 g'].filter(Boolean).join(', '))}</small></div><span class="num">${fmt(f.k * (f.sg || 100) / 100)}</span></button>`;
 function foodList() {
   const q = fq.trim().toLowerCase(), saved = building() ? [] : Store.all('m-').sort((a, b) => a.n.localeCompare(b.n)), hit = saved.filter(m => !q || m.n.toLowerCase().includes(q));
+  if (ftab === 'out') return tkList(q);
   if (ftab === 'mine') { fl = []; return `<button class="btn s w" data-a="mbNew">${I('plus')}${mb && !mb.id && mb.items.length ? 'Carry on with your new meal' : 'Create a meal'}</button>${hit.map(mealRow).join('') || `<p class="mute" style="margin-top:14px">${saved.length ? 'No saved meal has that name.' : 'Put foods together once, then add the whole meal in one tap. You can also save one from a food photo, or from the ⋯ menu beside a meal in your diary.'}</p>`}`; }
   if (!q) { const t = ftab === 'all' ? null : +ftab, r = recents(t); fl = t === null ? [...r, ...myFoods().filter(f => !r.some(x => x.n === f.n))] : r; return fl.length ? `<h3>${t === null ? 'Recent foods' : `Eaten at ${MEALS[t].toLowerCase()}`}</h3>${fl.map(foodRow).join('')}` : `<p class="mute">${t === null ? 'Search everyday foods and UK supermarket products. Foods you log will show here for next time.' : `Nothing logged at ${MEALS[t].toLowerCase()} lately. Look under All.`}</p>`; }
   fl = fres || Foods.search(fq, myFoods());
@@ -52,16 +55,16 @@ function foodList() {
 }
 const fDraw = () => { const l = $('#flist'); if (l) l.innerHTML = foodList(); };
 /* Whatever is picked goes to the meal that was tapped. The tabs only change which foods are listed. */
-const tabs = () => chips('fTab', [['all', 'All'], ...(building() ? [] : [['mine', 'My meals']]), ...MEALS.map((m, i) => [i, m])], ftab);
+const tabs = () => chips('fTab', [['all', 'All'], ['out', 'Takeaway'], ...(building() ? [] : [['mine', 'My meals']]), ...MEALS.map((m, i) => [i, m])], ftab);
 const toMeal = () => building() ? 'meal' : MEALS[fMeal].toLowerCase();
 function openAdd(tab = 'all') {
-  fq = ''; fres = null; fnote = ''; ftab = tab;
+  fq = ''; fres = null; fnote = ''; ftab = tab; tkC = tkP = '';
   Sheets.open(building() ? 'Add to your meal' : 'Add food', () => `${building() ? '' : select('fdest', 'Add to', MEALS.map((m, i) => [i, m]), fMeal, 'fdest')}<div class="row"><input id="fq" type="search" placeholder="Chicken breast, Weetabix…" aria-label="Search foods" data-i="fq" value="${esc(fq)}"><button class="btn" style="flex:none;padding-inline:14px" data-a="scan" data-v="keep" aria-label="Scan a barcode">${I('scan')}</button></div><div class="row">${hosted() || building() ? '' : `<button class="btn s" data-a="snap">${I('camera')}Photo</button>`}<button class="btn s" data-a="quick">Quick add</button><button class="btn s" data-a="newFood">Create food</button></div><div id="ftabs">${tabs()}</div><div id="flist">${foodList()}</div>`, { tall: true, focus: tab === 'all' ? '#fq' : null }); Foods.load().then(fDraw).catch(() => { fnote = 'The food list did not load, so only everyday foods are searchable.'; fDraw(); });
 }
 A.addFood = v => { if (mb) mb.pick = false; fMeal = v === undefined ? mealGuess() : +v; openAdd(); };
 IN.fdest = v => { fMeal = +v; };
 A.fTab = v => { ftab = v; $('#ftabs').innerHTML = tabs(); fDraw(); $(`#ftabs [data-v="${v}"]`)?.focus({ preventScroll: true }); };
-IN.fq = v => { fq = v; fres = null; fnote = ''; if (v.trim() && ftab !== 'mine' && ftab !== 'all') { ftab = 'all'; $('#ftabs').innerHTML = tabs(); } clearTimeout(IN.fq.h); IN.fq.h = setTimeout(fDraw, 140); };
+IN.fq = v => { fq = v; fres = null; fnote = ''; if (v.trim() && !['mine', 'all', 'out'].includes(ftab)) { ftab = 'all'; $('#ftabs').innerHTML = tabs(); } clearTimeout(IN.fq.h); IN.fq.h = setTimeout(fDraw, 140); };
 A.liveSearch = async (v, d, el) => { const q = fq; el.disabled = true; el.textContent = 'Searching…'; try { const r = await Foods.searchLive(q); if (q !== fq) return; fres = r; fnote = r.length ? 'From Open Food Facts' : ''; } catch (e) { fnote = 'Could not reach Open Food Facts. Check your connection and try again.'; } fDraw(); };
 A.fullSearch = async (v, d, el) => { el.disabled = true; try { await Foods.loadAll(n => el.textContent = `Loading products, ${n}%`); fnote = ''; } catch (e) { fnote = 'The full list did not finish loading. Try again on a better connection.'; } fDraw(); };
 A.addMeal = v => { const m = Store.get('m-' + v), w = wholeMeal(m.items, m.n), e = { id: uid(), m: fMeal, ...w }, d = day(); addEntries([e], d); Sheets.all(); render(); toast(`${m.n} added to ${MEALS[fMeal].toLowerCase()}.`, () => { delEntries([e.id], d); render(); }); };
@@ -72,7 +75,7 @@ let am = null;
 function amountSheet(f, entry) {
   const sv = entry ? !!entry.sv : f.lg ? !!f.lsv : !!f.sg, g = entry ? entry.g : f.lg || f.sg || 100;
   am = { f, entry, sv: sv && !!f.sg, m: entry ? entry.m : fMeal, q: sv && f.sg ? +(g / f.sg).toFixed(2) : +g.toFixed(1) }; if (entry?.al !== undefined) am = { ...am, sv: false, imp: true, q: +(entry.g / 100).toFixed(2) };
-  Sheets.open(f.n, () => `${f.b ? `<p class="mute">${esc(f.b)}</p>` : ''}<div class="row" style="align-items:flex-end">${field('aq', 'Amount', am.q, { i: 'aq' })}${am.imp ? `<p style="flex:1;padding-bottom:12px">× ${esc(entry.al || 'as imported')}</p>` : select('au', 'Unit', [...(f.sg ? [['s', `${f.sn || 'serving'} (${fmt(f.sg, 1)} g)`]] : []), ['g', 'grams or ml']], am.sv ? 's' : 'g', 'au')}</div>${building() && !entry ? '' : chips('aMeal', MEALS.map((m, i) => [i, m]), am.m)}<div id="aout">${aOut()}</div><button class="btn w" data-a="saveAmt">${entry ? 'Save' : 'Add to ' + (building() ? 'meal' : MEALS[am.m].toLowerCase())}</button>${entry ? '<button class="btn s w" data-a="delEntry">Remove from diary</button>' : ''}${f.src === 'mine' ? '<button class="btn t" data-a="editFood">Edit this food</button>' : f.src !== 'recent' && !entry ? '<button class="btn t" data-a="editFood">Values wrong? Save a corrected copy</button>' : ''}`, { focus: entry ? null : '#aq' });
+  Sheets.open(f.n, () => `${f.b ? `<p class="mute">${esc(f.b)}</p>` : ''}<div class="row" style="align-items:flex-end">${field('aq', 'Amount', am.q, { i: 'aq' })}${f.po ? `<p style="flex:1;padding-bottom:12px">× ${esc(f.sn || 'portion')}</p>` : am.imp ? `<p style="flex:1;padding-bottom:12px">× ${esc(entry.al || 'as imported')}</p>` : select('au', 'Unit', [...(f.sg ? [['s', `${f.sn || 'serving'} (${fmt(f.sg, 1)} g)`]] : []), ['g', 'grams or ml']], am.sv ? 's' : 'g', 'au')}</div>${building() && !entry ? '' : chips('aMeal', MEALS.map((m, i) => [i, m]), am.m)}<div id="aout">${aOut()}</div><button class="btn w" data-a="saveAmt">${entry ? 'Save' : 'Add to ' + (building() ? 'meal' : MEALS[am.m].toLowerCase())}</button>${entry ? '<button class="btn s w" data-a="delEntry">Remove from diary</button>' : ''}${f.src === 'mine' ? '<button class="btn t" data-a="editFood">Edit this food</button>' : f.src !== 'recent' && !f.po && !entry ? '<button class="btn t" data-a="editFood">Values wrong? Save a corrected copy</button>' : ''}`, { focus: entry ? null : '#aq' });
   if (!entry) setTimeout(() => $('#aq')?.select(), 90);
 }
 const aG = () => { const q = num(am.q) || 0; return am.imp ? q * 100 : am.sv ? q * am.f.sg : q; };
@@ -94,14 +97,14 @@ A.quickOk = () => { const v = i => num($(i).value) || 0, p = v('#qp'), c = v('#q
 const mbTotal = () => { const t = sumFood(mb.items); return `<div class="stats"><div><b>${fmt(t.k)}</b><span>kcal</span></div><div><b>${fmt(t.p)}</b><span>Protein (g)</span></div><div><b>${fmt(t.c)}</b><span>Carbs (g)</span></div><div><b>${fmt(t.f)}</b><span>Fat (g)</span></div></div>`; };
 function mbOpen(o) {
   mb = o; mb.pick = false; Sheets.all();
-  Sheets.open(mb.id ? 'Edit meal' : 'Create a meal', () => `<div class="snap"><label class="fld"><span>Meal name</span><input id="mbn" data-i="mbn" value="${esc(mb.n)}" maxlength="80" autocomplete="off" placeholder="Chicken and rice"></label>${mb.items.length ? `<div id="mbt" aria-live="polite">${mbTotal()}</div><div>${mb.items.map((x, i) => `<div class="li"><div><b>${esc(x.fd.n)}</b><small><span id="mbk${i}">${fmt(x.fd.k * x.g / 100)}</span> kcal</small></div>${x.al !== undefined ? '' : `<label class="sg"><input inputmode="decimal" data-i="mbg" data-n="${i}" value="${+x.g.toFixed(1)}" aria-label="Grams of ${esc(x.fd.n)}"> g</label>`}<button class="ib" data-a="mbDel" data-v="${i}" aria-label="Remove ${esc(x.fd.n)}">${I('trash')}</button></div>`).join('')}</div>` : '<p class="mute">Add each food that goes into it.</p>'}<button class="btn s w" data-a="mbAdd">${I('plus')}Add a food</button><div class="bar"><button class="btn w" data-a="mbSave" ${mb.items.length ? '' : 'disabled'}>Save meal</button></div></div>`, { tall: true });
+  Sheets.open(mb.id ? 'Edit meal' : 'Create a meal', () => `<div class="snap"><label class="fld"><span>Meal name</span><input id="mbn" data-i="mbn" value="${esc(mb.n)}" maxlength="80" autocomplete="off" placeholder="Chicken and rice"></label>${mb.items.length ? `<div id="mbt" aria-live="polite">${mbTotal()}</div><div>${mb.items.map((x, i) => `<div class="li"><div><b>${esc(x.fd.n)}</b><small><span id="mbk${i}">${fmt(x.fd.k * x.g / 100)}</span> kcal</small></div>${x.al !== undefined ? '' : `<label class="sg"><input inputmode="decimal" data-i="mbg" data-n="${i}" value="${+(x.fd.po ? (x.g / 100).toFixed(2) : x.g.toFixed(1))}" aria-label="${x.fd.po ? 'Portions' : 'Grams'} of ${esc(x.fd.n)}"> ${x.fd.po ? '×' : 'g'}</label>`}<button class="ib" data-a="mbDel" data-v="${i}" aria-label="Remove ${esc(x.fd.n)}">${I('trash')}</button></div>`).join('')}</div>` : '<p class="mute">Add each food that goes into it.</p>'}<button class="btn s w" data-a="mbAdd">${I('plus')}Add a food</button><div class="bar"><button class="btn w" data-a="mbSave" ${mb.items.length ? '' : 'disabled'}>Save meal</button></div></div>`, { tall: true });
 }
 const mbPut = x => { mb.items.push(x); mb.pick = false; Sheets.close(Sheets.st.length - 1); Sheets.refresh(); toast(`${x.fd.n} added to the meal.`); };
 A.mbNew = () => mbOpen(mb && !mb.id ? mb : { n: '', items: [] }); A.mbEdit = v => mbOpen(clone(Store.get('m-' + v)));
 A.mbAdd = () => { mb.pick = true; openAdd(); };
 A.mbDel = v => { mb.items.splice(+v, 1); Sheets.refresh(); };
 IN.mbn = v => { mb.n = v; };
-IN.mbg = (v, el) => { const i = +el.dataset.n, x = mb.items[i]; x.g = Math.min(5000, Math.max(0, num(v) || 0)); x.sv = false; $('#mbk' + i).textContent = fmt(x.fd.k * x.g / 100); $('#mbt').innerHTML = mbTotal(); };
+IN.mbg = (v, el) => { const i = +el.dataset.n, x = mb.items[i]; x.g = Math.min(5000, Math.max(0, num(v) || 0) * (x.fd.po ? 100 : 1)); x.sv = !!x.fd.po; $('#mbk' + i).textContent = fmt(x.fd.k * x.g / 100); $('#mbt').innerHTML = mbTotal(); };
 const keepMeal = (n, items, id = uid()) => { Store.put('m-' + id, { id, n, items }); return id; };
 A.mbSave = () => { const items = mb.items.filter(x => x.g > 0), n = mb.n.trim(); if (!n) { $('#mbn').focus(); return toast('Give the meal a name.'); } if (!items.length) return toast('Enter an amount.'); keepMeal(n, items, mb.id); mb = null; Sheets.all(); openAdd('mine'); toast(`${n} saved. Tap it to add it.`); };
 let nf = null;

@@ -1,10 +1,11 @@
 /* Food sources: built-in tables first, then Open Food Facts live when the network allows it. */
 const Foods = {
   list: null, loading: null, shards: {}, full: false, canLive: !(window.claude && window.claude.use),
-  rows(text, src) { const r = parseCSV(text), h = r[0]; return r.slice(1).map(a => { const o = { src }; h.forEach((k, i) => { if (k === 'n' || k === 'b' || k === 'code') { if (a[i]) o[k] = a[i]; } else if (a[i] !== '' && a[i] !== undefined) o[k] = +a[i]; }); return o; }); },
+  rows(text, src) { const r = parseCSV(text), h = r[0]; return r.slice(1).map(a => { const o = { src }; h.forEach((k, i) => { if (['n', 'b', 'code', 'cat', 'sn'].includes(k)) { if (a[i]) o[k] = a[i]; } else if (a[i] !== '' && a[i] !== undefined) o[k] = +a[i]; }); return o; }); },
   async file(p) { const r = await fetch(p); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); },
-  load() { return this.loading ||= Promise.all([this.file('data/generic.csv'), this.file('data/popular.csv')]).then(([g, p]) => { this.list = [...STAPLES, ...this.rows(g, 'generic'), ...this.rows(p, 'uk')].map(this.index); return this.list; }).catch(e => { this.loading = null; this.list ||= STAPLES.map(this.index); throw e; }); },
-  index(f) { f.q ||= norm(f.n + ' ' + (f.b || '')); return f; },
+  load() { return this.loading ||= Promise.all([this.file('data/generic.csv'), this.file('data/popular.csv'), this.file('data/takeaway.csv')]).then(([g, p, t]) => { this.list = [...STAPLES, ...this.rows(t, 'take'), ...this.rows(g, 'generic'), ...this.rows(p, 'uk')].map(this.index); return this.list; }).catch(e => { this.loading = null; this.list ||= STAPLES.map(this.index); throw e; }); },
+  index(f) { f.q ||= norm(f.n + ' ' + (f.b || '')) + (f.src === 'take' ? ' ' + norm(`${f.b} ${f.n}`.replace(/['’]/g, '')) : '');   // so "nandos" finds Nando's
+    return f; },
   async shard(k) { return this.shards[k] ||= this.rows(await this.file(`data/uk/${k}.csv`), 'uk'); },
   /* Every UK product, for searching beyond the popular ones and for use without signal. */
   async loadAll(progress) {
@@ -14,14 +15,14 @@ const Foods = {
     for (const k in this.shards) for (const f of this.shards[k]) if (!have.has(f.code)) this.list.push(this.index(f));
     this.full = true;
   },
-  search(q, extra, limit = 40) {
+  search(q, extra, limit = 40, only) {
     const words = norm(q).split(' ').filter(Boolean); if (!words.length) return [];
     const hits = [], pool = [...extra.map(this.index), ...(this.list || STAPLES.map(this.index))];
     for (let i = 0; i < pool.length; i++) {
-      const f = pool[i]; let s = 0, ok = true; const pad = ' ' + f.q;
+      const f = pool[i]; if (only && !only(f)) continue; let s = 0, ok = true; const pad = ' ' + f.q;
       for (const w of words) { const at = pad.indexOf(' ' + w); if (at < 0) { ok = false; break; } s += at === 0 ? 0 : 6 + Math.min(at, 40) / 10; if (!(pad + ' ').includes(' ' + w + ' ')) s += 3; }
       if (!ok) continue;
-      s += f.q.length / 12 + ({ mine: -30, staple: -22, generic: 4, uk: 2 + Math.min(i / 4000, 6) }[f.src] || 0);
+      s += (f.src === 'take' ? f.n.length : f.q.length) / 12 + ({ mine: -30, staple: -22, take: 5, generic: 4, uk: 2 + Math.min(i / 4000, 6) }[f.src] || 0);
       hits.push([s, f]);
     }
     const seen = new Set(), out = [];
