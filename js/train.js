@@ -95,7 +95,7 @@ A.saveEx = () => { const name = $('#xn').value.trim(); if (!name) return toast('
 const saveCur = () => { if (cur?.mode === 'live') { clearTimeout(saveCur.h); saveCur.h = setTimeout(flushCur, 350); } };
 const flushCur = () => { clearTimeout(saveCur.h); saveCur.h = null; if (cur?.mode !== 'live') return; const { _t, ...old } = Store.get('active') || {}, { _t: t2, ...now } = cur.w; if (JSON.stringify(old) !== JSON.stringify(now)) Store.put('active', now); };
 const newX = (ex, o = {}) => { const last = hist(ex)[0]?.x, n = o.n || last?.sets.filter(s => s.t !== 'w').length || 3; return { ex, rest: o.rest ?? last?.rest ?? settings().rest, reps: o.reps || '', ss: o.ss || '', note: o.note ?? last?.note ?? '', sets: Array.from({ length: n }, () => nset()) }; };
-const startW = w => { if (Store.get('active')) { toast('Finish or discard the workout in progress first.'); Sheets.all(); return A.go('workout'); } cur = { mode: 'live', w }; Store.put('active', w); Timer.unlock(); Sheets.all(); A.go('workout'); };
+const startW = w => { if (Store.get('active')) { toast('Finish or discard the workout in progress first.'); Sheets.all(); return A.go('workout'); } cur = { mode: 'live', w }; Store.put('active', w); Sheets.all(); A.go('workout'); };
 A.start = id => { const r = Store.get('r-' + id); startW({ id: uid(), rid: id, name: r.name, kind: r.kind, start: Date.now(), ex: r.items.map(i => newX(i.ex, i)) }); };
 A.startEmpty = () => startW({ id: uid(), name: 'Workout', kind: 'own', start: Date.now(), ex: [] });
 A.repeat = id => { const w = Store.get('w-' + id); startW({ id: uid(), name: w.name, kind: w.kind, start: Date.now(), ex: w.ex.map(x => ({ ...clone(x), sets: x.sets.map(s => nset({ t: s.t })) })) }); };
@@ -162,7 +162,7 @@ A.tick = (v, d) => {
   s.done = true; cur.at = i; const rec = s.t !== 'w' && isRecord(ex, s, cur.w.start); if (rec) s.pr = true;
   if (cur.mode === 'live') {
     const a = afterSet(cur.w.ex, i, j), more = nextUp(cur.w);
-    if (a.rest && more && s.t !== 'w') Timer.rest(x.rest, 'Next: ' + exOf(cur.w.ex[more[0]].ex).name); else Timer.unlock();
+    if (a.rest && more && s.t !== 'w') Timer.rest(x.rest, 'Next: ' + exOf(cur.w.ex[more[0]].ex).name);
     flushCur(); render();
     if (more && more[0] !== i) $(`#s${more[0]}-${more[1]}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (rec) toast(`New record: ${vals(s, ex)}`); else if (!more) toast('That is every set. Press Finish when you are ready.');

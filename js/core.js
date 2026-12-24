@@ -1,5 +1,5 @@
 /* Shared UI pieces: state helpers, icons, sheets, toast, timer, charts. */
-const APP_VERSION = '2.8';   // keep in step with V in sw.js; tests/calc.test.js checks it
+const APP_VERSION = '2.9';   // keep in step with V in sw.js; tests/calc.test.js checks it
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -78,9 +78,15 @@ const Timer = {
   t: null, ac: null,
   load() { try { this.t = JSON.parse(localStorage.getItem('tally-timer')); } catch (e) {} if (this.t?.end && this.t.end < Date.now()) this.t = null; },
   save() { try { this.t ? localStorage.setItem('tally-timer', JSON.stringify(this.t)) : localStorage.removeItem('tally-timer'); } catch (e) {} this.tick(); },
-  unlock() { try { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); this.ac.resume(); } catch (e) {} },
-  rest(sec, label) { this.hush(); this.unlock(); if (!(sec > 0)) return; if (settings().notify && 'Notification' in window && Notification.permission === 'default') this.allow(); this.t = { end: Date.now() + sec * 1000, total: sec, label }; this.save(); },
-  watch() { this.hush(); this.unlock(); this.t = { from: Date.now(), label: 'Stopwatch' }; this.save(); },
+  /* The phone's sound is only borrowed: made ready by a tap while a rest is running, asleep until the alarm, and handed back
+     straight after it, on Stop, or as soon as Tally leaves the screen, so calls and music are never held up. */
+  unlock() {
+    if (!this.t?.end || !settings().sound || this.ac || document.hidden) return;
+    try { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} const a = this.ac = new (window.AudioContext || window.webkitAudioContext)(); a.resume().then(() => { if (this.ac === a && !this.out) return a.suspend(); }).catch(() => {}); } catch (e) { this.ac = null; }
+  },
+  release() { const a = this.ac; this.ac = this.out = null; try { a?.close().catch(() => {}); } catch (e) {} },
+  rest(sec, label) { if (!(sec > 0)) return; this.hush(); if (settings().notify && 'Notification' in window && Notification.permission === 'default') this.allow(); this.t = { end: Date.now() + sec * 1000, total: sec, label }; this.save(); this.unlock(); },
+  watch() { this.hush(); this.t = { from: Date.now(), label: 'Stopwatch' }; this.save(); },
   add(s) { if (!this.t?.end) return; this.t.end = Math.max(Date.now(), this.t.end + s * 1000); this.t.total = Math.max(5, this.t.total + s); this.save(); },
   stop() { this.hush(); this.t = null; this.save(); },
   /* The alarm: four loud bursts over about four seconds. A tap anywhere, or the next rest, silences it. */
@@ -90,10 +96,10 @@ const Timer = {
     try {
       this.ac.resume(); const m = this.out = this.ac.createGain(), t0 = this.ac.currentTime + .03; m.connect(this.ac.destination);
       for (const [d, f] of BURSTS) { const o = this.ac.createOscillator(), g = this.ac.createGain(), t = t0 + d; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.55, t + .01); g.gain.setValueAtTime(.55, t + .11); g.gain.exponentialRampToValueAtTime(.0001, t + .15); o.connect(g).connect(m); o.start(t); o.stop(t + .16); }
-      const quiet = () => { try { m.disconnect(); } catch (e) {} if (this.out === m) this.out = null; removeEventListener('pointerdown', quiet, true); }; addEventListener('pointerdown', quiet, true); setTimeout(quiet, 4500);
+      const quiet = () => { if (this.out === m) this.release(); removeEventListener('pointerdown', quiet, true); }; addEventListener('pointerdown', quiet, true); setTimeout(quiet, 4500);
     } catch (e) {}
   },
-  hush() { if (this.out) { try { this.out.disconnect(); } catch (e) {} this.out = null; } try { navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: 'rest' })).then(l => l?.forEach(n => n.close())).catch(() => {}); } catch (e) {} },
+  hush() { this.release(); try { navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: 'rest' })).then(l => l?.forEach(n => n.close())).catch(() => {}); } catch (e) {} },
   allow() { try { return Promise.resolve(Notification.requestPermission()).catch(() => 'denied'); } catch (e) { return Promise.resolve('denied'); } },
   async notify(label) { if (!settings().notify || !('Notification' in window) || Notification.permission !== 'granted') return; try { const r = await navigator.serviceWorker?.getRegistration(); await r?.showNotification('Rest over', { body: label && label !== 'Rest' ? label : 'Time for your next set.', tag: 'rest', renotify: true, icon: 'icons/icon-192.png' }); } catch (e) {} },
   tick() {
@@ -104,6 +110,8 @@ const Timer = {
     $('.tl', el).textContent = t.label || 'Rest'; el.classList.toggle('sw', !t.end);
   },
 };
+document.addEventListener('visibilitychange', () => { if (document.hidden) Timer.release(); }); addEventListener('pagehide', () => Timer.release());
+document.addEventListener('click', () => Timer.unlock());   // back on screen mid-rest: the next tap makes the alarm ready again
 const Wake = { l: null, async on() { if (!settings().wake || this.l || document.hidden) return; try { this.l = await navigator.wakeLock.request('screen'); this.l.onrelease = () => this.l = null; } catch (e) {} }, off() { this.l?.release?.(); this.l = null; } };
 
 /* ---------- charts: one series, one axis, hover or tap for values ---------- */
