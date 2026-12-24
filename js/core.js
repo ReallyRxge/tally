@@ -1,5 +1,5 @@
 /* Shared UI pieces: state helpers, icons, sheets, toast, timer, charts. */
-const APP_VERSION = '2.5';   // keep in step with V in sw.js; tests/calc.test.js checks it
+const APP_VERSION = '2.6';   // keep in step with V in sw.js; tests/calc.test.js checks it
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
