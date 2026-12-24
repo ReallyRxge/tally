@@ -1,5 +1,5 @@
 /* Shared UI pieces: state helpers, icons, sheets, toast, timer, charts. */
-const APP_VERSION = '2.6';   // keep in step with V in sw.js; tests/calc.test.js checks it
+const APP_VERSION = '2.7';   // keep in step with V in sw.js; tests/calc.test.js checks it
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -11,7 +11,7 @@ const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
 const clone = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- state ---------- */
-const settings = () => ({ unit: 'kg', hu: 'cm', rest: 90, bar: 20, sound: true, vibrate: true, wake: true, notify: true, lock: false, review: true, ...Store.get('settings') });
+const settings = () => ({ unit: 'kg', hu: 'cm', rest: 90, bar: 20, sound: true, vibrate: true, wake: true, notify: true, locked: true, review: true, ...Store.get('settings') });
 const setSetting = o => Store.put('settings', { ...settings(), ...o });
 const U = () => settings().unit;
 const toU = kg => U() === 'lb' ? kg * KG_LB : kg, fromU = v => U() === 'lb' ? Math.round(v / KG_LB * 1000) / 1000 : v;
@@ -86,7 +86,8 @@ const Timer = {
   /* The alarm: four loud bursts over about four seconds. A tap anywhere, or the next rest, silences it. */
   beep() {
     const s = settings(); if (s.vibrate) try { navigator.vibrate?.([300, 120, 300, 120, 300, 500, 300, 120, 300, 120, 300]); } catch (e) {}
-    if (!s.sound || !this.ac || this.au) return;
+    if (this.au && !this.au.paused) { const q = () => { removeEventListener('pointerdown', q, true); if (!this.t) this.hush(); }; return addEventListener('pointerdown', q, true); }   // the track is ringing already
+    if (!s.sound || !this.ac) return;
     try {
       this.ac.resume(); const m = this.out = this.ac.createGain(), t0 = this.ac.currentTime + .03; m.connect(this.ac.destination);
       for (const [d, f] of BURSTS) { const o = this.ac.createOscillator(), g = this.ac.createGain(), t = t0 + d; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.55, t + .01); g.gain.setValueAtTime(.55, t + .11); g.gain.exponentialRampToValueAtTime(.0001, t + .15); o.connect(g).connect(m); o.start(t); o.stop(t + .16); }
@@ -95,11 +96,11 @@ const Timer = {
   },
   /* For a locked phone: one sound file that is silent for the length of the rest and then rings, because a phone keeps playing audio after it has paused the page. */
   track() {
-    if (this.au) { this.au.pause(); URL.revokeObjectURL(this.au.src); this.au = null; } const s = settings(); if (!s.lock || !s.sound || !this.t?.end) return;
+    if (this.au) { this.au.pause(); URL.revokeObjectURL(this.au.src); this.au = null; } const s = settings(); if (!s.locked || !s.sound || !this.t?.end) return;
     const R = 8000, n = Math.round((this.t.end - Date.now()) / 1000 * R), N = n + 4 * R; if (n < 0 || n > 1800 * R) return; const b = new Uint8Array(44 + N).fill(128), v = new DataView(b.buffer), w = (o, x) => [...x].forEach((c, i) => b[o + i] = c.charCodeAt(0));
     w(0, 'RIFF'); v.setUint32(4, 36 + N, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, R, true); v.setUint32(28, R, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, N, true);
     for (const [d, f] of BURSTS) for (let i = 0; i < .15 * R; i++) b[44 + n + Math.round(d * R) + i] = 128 + (Math.floor(i * f * 2 / R) % 2 ? -90 : 90);
-    const a = this.au = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.ontimeupdate = () => this.tick(); a.onended = () => { if (this.au === a) this.track(); }; a.play().catch(() => { if (this.au === a) this.au = null; });
+    const a = this.au = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.ontimeupdate = () => this.tick(); a.onended = () => { if (this.au === a) this.track(); }; a.play().then(() => { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Rest timer', artist: 'Tally', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); }).catch(() => { if (this.au === a) this.au = null; });
   },
   hush() { if (this.out) { try { this.out.disconnect(); } catch (e) {} this.out = null; } if (this.au) { this.au.pause(); URL.revokeObjectURL(this.au.src); this.au = null; } try { navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: 'rest' })).then(l => l?.forEach(n => n.close())).catch(() => {}); } catch (e) {} },
   allow() { try { return Promise.resolve(Notification.requestPermission()).catch(() => 'denied'); } catch (e) { return Promise.resolve('denied'); } },
