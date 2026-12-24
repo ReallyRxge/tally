@@ -1,5 +1,5 @@
 /* Shared UI pieces: state helpers, icons, sheets, toast, timer, charts. */
-const APP_VERSION = '2.8';   // keep in step with V in sw.js; tests/calc.test.js checks it
+const APP_VERSION = '2.9';   // keep in step with V in sw.js; tests/calc.test.js checks it
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -73,16 +73,39 @@ const field = (id, label, val, o = {}) => `<label class="fld"><span>${esc(label)
 const select = (id, label, opts, val, i) => `<label class="fld"><span>${esc(label)}</span><select id="${id}" ${i ? `data-i="${i}"` : ''}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 
 /* ---------- timer: runs on timestamps so it stays right if the phone sleeps ---------- */
+/* Lock-screen notification: a small Worker (see push/) pings this phone when the rest is over, even when the phone has paused the page.
+   It gets the phone's push address and the delay only. Without signal, or without PUSH_URL, the page shows the notification itself. */
+const PUSH_URL = '';
+const Push = {
+  sub: null, set: false, n: 0,
+  on: () => !!PUSH_URL && settings().notify && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted',
+  async ready() {
+    if (!this.on()) return null; if (this.sub) return this.sub;
+    try {
+      let key = Local.get('tally-push-key'); if (!key) { key = (await (await fetch(PUSH_URL)).json()).key; Local.set('tally-push-key', key); }
+      const pm = (await navigator.serviceWorker.ready).pushManager, raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      let s = await pm.getSubscription(); const k = s?.options?.applicationServerKey; if (k && String(new Uint8Array(k)) !== String(raw)) { await s.unsubscribe(); s = null; }
+      return this.sub = (s || await pm.subscribe({ userVisibleOnly: true, applicationServerKey: raw })).toJSON();
+    } catch (e) { return null; }
+  },
+  async plan(end, label) {
+    const n = this.n = Math.max(Date.now(), this.n + 1); this.set = false; const sub = await this.ready(); if (n !== this.n || !sub || end - Date.now() < 500) return;
+    try { (await caches.open('note')).put('note', new Response(label && label !== 'Rest' ? label : '')); } catch (e) {}
+    try { const r = await this.send(sub, end - Date.now(), n); if (n === this.n) this.set = r.ok; } catch (e) {}
+  },
+  drop() { this.n = Math.max(Date.now(), this.n + 1); this.set = false; if (this.sub) this.send(this.sub, 0, this.n).catch(() => {}); },
+  send: (sub, wait, n) => fetch(PUSH_URL, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sub, wait, n }) }),
+};
 const BURSTS = [0, 1, 2, 3].flatMap(k => [[k, 988], [k + .2, 988], [k + .4, 1319]]);   // [seconds, pitch]
 const Timer = {
   t: null, ac: null,
   load() { try { this.t = JSON.parse(localStorage.getItem('tally-timer')); } catch (e) {} if (this.t?.end && this.t.end < Date.now()) this.t = null; },
   save() { try { this.t ? localStorage.setItem('tally-timer', JSON.stringify(this.t)) : localStorage.removeItem('tally-timer'); } catch (e) {} this.tick(); },
   unlock() { try { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); this.ac.resume(); } catch (e) {} },
-  rest(sec, label) { this.hush(); this.unlock(); if (!(sec > 0)) return; if (settings().notify && 'Notification' in window && Notification.permission === 'default') this.allow(); this.t = { end: Date.now() + sec * 1000, total: sec, label }; this.save(); },
-  watch() { this.hush(); this.unlock(); this.t = { from: Date.now(), label: 'Stopwatch' }; this.save(); },
-  add(s) { if (!this.t?.end) return; this.t.end = Math.max(Date.now(), this.t.end + s * 1000); this.t.total = Math.max(5, this.t.total + s); this.save(); },
-  stop() { this.hush(); this.t = null; this.save(); },
+  rest(sec, label) { this.hush(); this.unlock(); if (!(sec > 0)) return; if (settings().notify && 'Notification' in window && Notification.permission === 'default') this.allow(); this.t = { end: Date.now() + sec * 1000, total: sec, label }; this.save(); Push.plan(this.t.end, label); },
+  watch() { this.hush(); if (this.t?.end) Push.drop(); this.unlock(); this.t = { from: Date.now(), label: 'Stopwatch' }; this.save(); },
+  add(s) { if (!this.t?.end) return; this.t.end = Math.max(Date.now(), this.t.end + s * 1000); this.t.total = Math.max(5, this.t.total + s); this.save(); if (this.t) Push.plan(this.t.end, this.t.label); },
+  stop() { this.hush(); if (this.t?.end) Push.drop(); this.t = null; this.save(); },
   /* The alarm: four loud bursts over about four seconds. A tap anywhere, or the next rest, silences it. */
   beep() {
     const s = settings(); if (s.vibrate) try { navigator.vibrate?.([300, 120, 300, 120, 300, 500, 300, 120, 300, 120, 300]); } catch (e) {}
@@ -99,7 +122,7 @@ const Timer = {
   tick() {
     const el = $('#timer'), t = this.t; document.body.classList.toggle('timing', !!t);
     if (!t) { el.hidden = true; return; } el.hidden = false;
-    if (t.end) { const left = (t.end - Date.now()) / 1000; if (left <= 0) { const late = left < -3; this.t = null; this.save(); if (!late) { this.beep(); this.notify(t.label); } toast('Rest over. Next set.'); return; } $('b', el).textContent = mmss(Math.ceil(left)); $('i', el).style.width = Math.min(100, left / t.total * 100) + '%'; }
+    if (t.end) { const left = (t.end - Date.now()) / 1000; if (left <= 0) { const late = left < -3; this.t = null; this.save(); if (!late) { this.beep(); if (!Push.set) this.notify(t.label); } toast('Rest over. Next set.'); return; } $('b', el).textContent = mmss(Math.ceil(left)); $('i', el).style.width = Math.min(100, left / t.total * 100) + '%'; }
     else { $('b', el).textContent = mmss((Date.now() - t.from) / 1000); $('i', el).style.width = '0'; }
     $('.tl', el).textContent = t.label || 'Rest'; el.classList.toggle('sw', !t.end);
   },

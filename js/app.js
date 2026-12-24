@@ -41,7 +41,7 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 /* Another device saved something: pick it up, without disturbing whatever is being typed. */
 Store.onRemote = () => { dirtyHist(); const a = Store.get('active'); if (cur?.mode === 'live' && a && a.id === cur.w.id && !saveCur.h) cur.w = clone(a); if (cur?.mode === 'live' && !a) cur = null; if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !Sheets.st.length) render(); };
 (async () => {
-  await Store.open(); Timer.load();
+  await Store.open(); Timer.load(); Push.ready();
   if (window.claude?.use) {
     const c = Store.connect().catch(() => false);
     if (!Store.docs.size) await Promise.race([c, new Promise(r => setTimeout(r, 10000))]);      // a new device: fetch what is already saved before showing an empty app
