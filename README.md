@@ -65,7 +65,7 @@ Most are illustrations in `demo/`, fading between start and finish: [Exercise da
 
 `js/snap.js` shrinks a photo on the device and asks Claude, with the person's own coach key, for the foods, weights and nutrition. The result is an estimate that they check and edit before it is logged. The photo is not kept. Hosted website version only.
 
-The food form can also read a photo of a nutrition label the same way. It copies only the printed figures, works them out per 100 g if the label only shows a portion, leaves unreadable ones blank and warns when they do not add up. Nothing is saved until the person presses Save.
+The food form can also read a photo of a nutrition label the same way. It copies only the printed figures, takes them per 100 g, per 100 ml or for one portion as the label shows them, leaves unreadable ones blank and warns when they do not add up. Nothing is saved until the person presses Save. A food whose portion has no printed weight, such as a coffee size, is logged by the portion. Amounts can also be typed in ounces, spoons, cups and other units; for foods not sold by volume, 1 ml counts as 1 g.
 
 ## Takeaways
 

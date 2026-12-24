@@ -72,7 +72,7 @@ const Share = {
       const j = await Foods.live(`https://world.openfoodfacts.org/api/v2/product/${f.code}.json?fields=code,product_name,product_name_en,brands,nutriments`);
       if (j?.product && j.status !== 0 && !Foods.fromOFF({ ...j.product, code: f.code }).partial) return 'exists';
       const u = Local.get('tally-uuid') || uid() + uid(); Local.set('tally-uuid', u);
-      const o = { user_id: a.u, password: a.p, code: f.code, lang: 'en', lc: 'en', product_name: f.n, ...(f.b ? { add_brands: f.b } : {}), add_countries: 'United Kingdom', nutrition_data_per: '100g', ...(f.sg ? { serving_size: f.sg + ' g' } : {}), comment: 'Added from the label with Tally', app_name: 'Tally', app_version: APP_VERSION, app_uuid: u };
+      const o = { user_id: a.u, password: a.p, code: f.code, lang: 'en', lc: 'en', product_name: f.n, ...(f.b ? { add_brands: f.b } : {}), add_countries: 'United Kingdom', nutrition_data_per: '100g', ...(f.sg ? { serving_size: `${f.sg} ${base(f)}` } : {}), comment: 'Added from the label with Tally', app_name: 'Tally', app_version: APP_VERSION, app_uuid: u };
       const N = { k: ['energy-kcal', 'kcal'], p: ['proteins', 'g'], c: ['carbohydrates', 'g'], f: ['fat', 'g'], sa: ['saturated-fat', 'g'], su: ['sugars', 'g'], fi: ['fiber', 'g'], sl: ['salt', 'g'] };
       for (const k of f.told || []) { o[`nutriment_${N[k][0]}`] = f[k]; o[`nutriment_${N[k][0]}_unit`] = N[k][1]; }
       const r = await this.post('product_jqm2.pl', o); if (r.status === 401 || r.status === 403) return 'auth'; if (!r.ok) return 'error';
