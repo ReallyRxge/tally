@@ -53,6 +53,8 @@ For each release, raise `APP_VERSION` in `js/core.js` and `V` in `sw.js` togethe
 
 ## Meal plan and shared foods
 
+`js/shop.js` is the person's own shopping list. They type anything, tick it off, and can copy the meal plan's week into it.
+
 `js/meals.js` holds the supermarket products and recipes. It is made by `tools/build_meals.py`, so edit that and run it again. Recipes are halal and leave out milk, soya and red meat; ready-made protein shakes and bars may contain milk protein, whey or soya, but never gelatine or collagen. Chicken comes only from halal brands; Aldi's meals use fish and eggs.
 
 ## Exercise demonstrations
