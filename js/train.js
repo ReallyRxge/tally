@@ -184,10 +184,10 @@ function dropSet(i, j) {
     if (cur?.w !== w) return; x.sets.splice(j, 0, s); if (last) { w.ex.splice(i, 0, x); for (const [e, g] of links) e.ss = g; tidy(w.ex); } flushCur(); render();
   });
 }
-/* Swipe a set left to delete it. Up and down still scrolls, and a short swipe springs back. */
+/* Swipe a set, or a .swp row such as a shopping list item, left to delete it. Up and down still scrolls, and a short swipe springs back. */
 {
   let g = null; const off = () => { const { el } = g; g = null; el.classList.remove('sw', 'go'); el.style.removeProperty('--sx'); };
-  document.addEventListener('pointerdown', e => { if (g) { if (g.on) off(); g = null; return; } const el = e.target.closest?.('.set[id]'); if (el && cur && e.button === 0) g = { el, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, d: 0, on: false }; });
+  document.addEventListener('pointerdown', e => { if (g) { if (g.on) off(); g = null; return; } const el = e.target.closest?.('.set[id],.swp'); if (el && (cur || el.matches('.swp')) && e.button === 0) g = { el, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, d: 0, on: false }; });
   document.addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.id) return; const dx = g.x - e.clientX, dy = Math.abs(e.clientY - g.y);
     if (!g.on) { if (dy > 10 && dy > Math.abs(dx) || dx < -10) { g = null; return; } if (dx < 10 || dx < dy * 1.3) return; g.on = true; g.x -= 10; g.el.classList.add('sw'); getSelection()?.removeAllRanges(); }
@@ -196,7 +196,7 @@ function dropSet(i, j) {
   document.addEventListener('pointerup', e => {
     if (!g || e.pointerId !== g.id) return; if (!g.on) { g = null; return; }
     const { el, d, t, go } = g, fling = d > 60 && d / (e.timeStamp - t) > .7, stop = c => { c.preventDefault(); c.stopPropagation(); }; addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => removeEventListener('click', stop, { capture: true }), 50);
-    if (!go && !fling) return off(); const [, i, j] = el.id.match(/^s(\d+)-(\d+)$/); g = null; document.activeElement?.blur?.(); dropSet(+i, +j);
+    if (!go && !fling) return off(); if (el.matches('.swp')) { g = null; return slDrop(el.dataset.id); } const [, i, j] = el.id.match(/^s(\d+)-(\d+)$/); g = null; document.activeElement?.blur?.(); dropSet(+i, +j);
   });
   document.addEventListener('pointercancel', () => { if (g?.on) off(); g = null; });
 }
